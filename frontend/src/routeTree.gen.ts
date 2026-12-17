@@ -11,6 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CategoriesRouteImport } from './routes/categories'
+import { Route as ExcelTemplatesRouteImport } from './routes/excel-templates'
+import { Route as HelpRouteImport } from './routes/help'
 import { Route as AccountsAccountIdRouteImport } from './routes/accounts.$accountId'
 import { Route as CompaniesCompanyIdRouteImport } from './routes/companies.$companyId'
 import { Route as CompanyImportsCompanyIdRouteImport } from './routes/company-imports.$companyId'
@@ -25,6 +27,16 @@ const IndexRoute = IndexRouteImport.update({
 const CategoriesRoute = CategoriesRouteImport.update({
   id: '/categories',
   path: '/categories',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExcelTemplatesRoute = ExcelTemplatesRouteImport.update({
+  id: '/excel-templates',
+  path: '/excel-templates',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountsAccountIdRoute = AccountsAccountIdRouteImport.update({
@@ -57,6 +69,8 @@ const TransactionsTransactionIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/categories': typeof CategoriesRoute
+  '/excel-templates': typeof ExcelTemplatesRoute
+  '/help': typeof HelpRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
   '/companies/$companyId': typeof CompaniesCompanyIdRoute
   '/company-imports/$companyId': typeof CompanyImportsCompanyIdRoute
@@ -66,6 +80,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/categories': typeof CategoriesRoute
+  '/excel-templates': typeof ExcelTemplatesRoute
+  '/help': typeof HelpRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
   '/companies/$companyId': typeof CompaniesCompanyIdRoute
   '/company-imports/$companyId': typeof CompanyImportsCompanyIdRoute
@@ -76,6 +92,8 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/categories': typeof CategoriesRoute
+  '/excel-templates': typeof ExcelTemplatesRoute
+  '/help': typeof HelpRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
   '/companies/$companyId': typeof CompaniesCompanyIdRoute
   '/company-imports/$companyId': typeof CompanyImportsCompanyIdRoute
@@ -87,6 +105,8 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/categories'
+    | '/excel-templates'
+    | '/help'
     | '/accounts/$accountId'
     | '/companies/$companyId'
     | '/company-imports/$companyId'
@@ -96,6 +116,8 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/categories'
+    | '/excel-templates'
+    | '/help'
     | '/accounts/$accountId'
     | '/companies/$companyId'
     | '/company-imports/$companyId'
@@ -105,6 +127,8 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/categories'
+    | '/excel-templates'
+    | '/help'
     | '/accounts/$accountId'
     | '/companies/$companyId'
     | '/company-imports/$companyId'
@@ -115,6 +139,8 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CategoriesRoute: typeof CategoriesRoute
+  ExcelTemplatesRoute: typeof ExcelTemplatesRoute
+  HelpRoute: typeof HelpRoute
   AccountsAccountIdRoute: typeof AccountsAccountIdRoute
   CompaniesCompanyIdRoute: typeof CompaniesCompanyIdRoute
   CompanyImportsCompanyIdRoute: typeof CompanyImportsCompanyIdRoute
@@ -136,6 +162,20 @@ declare module '@tanstack/react-router' {
       path: '/categories'
       fullPath: '/categories'
       preLoaderRoute: typeof CategoriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/excel-templates': {
+      id: '/excel-templates'
+      path: '/excel-templates'
+      fullPath: '/excel-templates'
+      preLoaderRoute: typeof ExcelTemplatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/accounts/$accountId': {
@@ -179,6 +219,8 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CategoriesRoute: CategoriesRoute,
+  ExcelTemplatesRoute: ExcelTemplatesRoute,
+  HelpRoute: HelpRoute,
   AccountsAccountIdRoute: AccountsAccountIdRoute,
   CompaniesCompanyIdRoute: CompaniesCompanyIdRoute,
   CompanyImportsCompanyIdRoute: CompanyImportsCompanyIdRoute,

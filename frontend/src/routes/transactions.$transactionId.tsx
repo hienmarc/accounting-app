@@ -12,7 +12,7 @@ import {
   type Company,
   type ExpenseCategory,
 } from "../api";
-import { ErrorBox, Loading } from "../components/ui";
+import { ErrorBox, HelpTip, Loading } from "../components/ui";
 import { DocumentsPanel } from "../components/documents";
 import { TransferPanel } from "../components/transfers";
 export const Route = createFileRoute("/transactions/$transactionId")({
@@ -71,6 +71,16 @@ function TransactionPage() {
         )}
         <span>/</span>Transaction
       </div>
+      {t && (
+        <Link
+          className="back-link page-back"
+          to="/accounts/$accountId"
+          params={{ accountId: t.account_id }}
+        >
+          <ArrowLeft size={16} />
+          Retour aux transactions
+        </Link>
+      )}
       <ErrorBox message={transaction.error || error} />
       {!t && !transaction.error ? (
         <Loading />
@@ -92,7 +102,10 @@ function TransactionPage() {
             </div>
             <div className="transaction-grid">
               <section className="panel detail-form">
-                <h2>Informations</h2>
+                <h2>
+                  Informations
+                  <HelpTip text="La nature et la catégorie peuvent être corrigées sans changer les données brutes du relevé. Les transferts sont exclus des totaux de revenus et dépenses." />
+                </h2>
                 <form className="form" onSubmit={save}>
                   <label>
                     Nature
@@ -179,14 +192,6 @@ function TransactionPage() {
                 onChanged={transaction.reload}
               />
             )}
-            <Link
-              className="back-link"
-              to="/accounts/$accountId"
-              params={{ accountId: t.account_id }}
-            >
-              <ArrowLeft size={16} />
-              Retour aux transactions
-            </Link>
           </>
         )
       )}

@@ -2,6 +2,7 @@ import {
   useState,
   useEffect,
   useRef,
+  useId,
   type ReactNode,
   type FormEvent,
 } from "react";
@@ -31,6 +32,31 @@ export function ErrorBox({ message }: { message: string }) {
       {message}
     </div>
   ) : null;
+}
+export function HelpTip({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <span className="help-tip">
+      <button
+        type="button"
+        className="help-tip-button"
+        aria-label="Afficher l’aide"
+        aria-expanded={open}
+        aria-describedby={open ? id : undefined}
+        title={text}
+        onClick={() => setOpen((value) => !value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setOpen(false);
+        }}
+      >
+        ?
+      </button>
+      <span id={id} role="tooltip" hidden={!open} className="help-tip-content">
+        {text}
+      </span>
+    </span>
+  );
 }
 export function Loading() {
   return (
@@ -166,7 +192,10 @@ export function CompanyForm({
     <form onSubmit={submit} className="form">
       <ErrorBox message={error} />
       <label>
-        Nom de l’entreprise
+        <span className="label-with-help">
+          Nom de l’entreprise
+          <HelpTip text="Les données, comptes, relevés et justificatifs sont regroupés par entreprise." />
+        </span>
         <input
           autoFocus
           name="name"
@@ -177,7 +206,10 @@ export function CompanyForm({
         />
       </label>
       <label>
-        Devise
+        <span className="label-with-help">
+          Devise
+          <HelpTip text="La devise sert à afficher les montants. Elle ne peut plus être modifiée après le premier import." />
+        </span>
         <select name="currency" defaultValue={initial?.currency || "CAD"}>
           <option value="CAD">Dollar canadien · CAD</option>
           <option value="USD">Dollar américain · USD</option>
@@ -268,7 +300,10 @@ export function AccountForm({
         />
       </label>
       <label>
-        Type de compte
+        <span className="label-with-help">
+          Type de compte
+          <HelpTip text="Choisissez compte chèques pour les relevés bancaires ou carte de crédit pour les relevés de carte. Le type est verrouillé après le premier import." />
+        </span>
         <select
           name="kind"
           value={accountKind}
@@ -279,9 +314,12 @@ export function AccountForm({
         </select>
       </label>
       <label>
-        {accountKind === "credit_card"
-          ? "Identifiants des cartes"
-          : "Identifiant du compte"}
+        <span className="label-with-help">
+          {accountKind === "credit_card"
+            ? "Identifiants des cartes"
+            : "Identifiant du compte"}
+          <HelpTip text="Chèques : numéro de compte et sous-compte séparés par un tiret, en conservant les zéros initiaux. Carte : les quatre derniers chiffres; plusieurs cartes peuvent être séparées par une virgule." />
+        </span>
         <input
           name="identifiers"
           required

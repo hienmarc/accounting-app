@@ -1,4 +1,4 @@
-# Comptoir — MVP de tenue de livres
+# Compta — MVP de tenue de livres
 
 Application locale pour un utilisateur, sans connexion. Interface française en **TanStack Start / React / TypeScript**, API **Python FastAPI**, base **SQLite via SQLAlchemy**, migrations **Alembic**.
 
@@ -45,7 +45,7 @@ explicitement avec une autre version.
 
 Les releases publiques sont publiées par `.github/workflows/desktop-release.yml`
 sur les tags SemVer `v*.*.*` correspondant à la version de `frontend/package.json`
-(par exemple `v0.1.0`). Le workflow construit et publie uniquement l’installeur
+(par exemple `v0.2.0`). Le workflow construit et publie uniquement l’installeur
 Windows dans GitHub Releases; l’application Windows vérifie ensuite les mises à
 jour automatiquement. Aucun certificat Apple n’est requis par la pipeline. Sans
 certificat de signature Windows, SmartScreen peut afficher un avertissement au
@@ -84,7 +84,7 @@ CSV sans en-tête : identifiant de carte en colonne 1, date `AAAA/MM/JJ` en colo
 
 Le format fourni est accepté directement : numéro de compte en colonne 2, sous-compte (EOP, ET1…) en colonne 3, date en colonne 4, description en colonne 6, débit en colonne 8 et crédit en colonne 9. La colonne 14 est un solde bancaire, conservé dans les cellules originales mais jamais importé comme montant de transaction.
 
-L’import multi-comptes reconnaît les identifiants comme `0488469-EOP` et `0488469-ET1` et peut importer les deux comptes en une seule confirmation. Les zéros initiaux sont conservés. L’aperçu affiche un sélecteur de compte de destination pour chaque groupe. Les identifiants proposent un compte automatiquement ; cette proposition est modifiable, et un groupe sans correspondance peut être affecté manuellement à un compte actif du même type dans la même entreprise. Les groupes sans destination ou déjà importés dans la destination choisie ne sont pas sélectionnables. Plusieurs sous-comptes peuvent être sélectionnés et importés dans plusieurs comptes en une seule confirmation. Les affectations choisies sont revérifiées côté serveur ; elles ne modifient pas les identifiants enregistrés dans les fiches des comptes. L’import depuis la page d’un compte permet toujours de choisir un sous-compte précis. Le contrôle des fichiers déjà importés reste propre au compte de destination.
+L’import multi-comptes reconnaît les identifiants comme `01234567-EOP` et `01234567-ET1` et peut importer les deux comptes en une seule confirmation. Les zéros initiaux sont conservés. L’aperçu affiche un sélecteur de compte de destination pour chaque groupe. Les identifiants proposent un compte automatiquement ; cette proposition est modifiable, et un groupe sans correspondance peut être affecté manuellement à un compte actif du même type dans la même entreprise. Les groupes sans destination ou déjà importés dans la destination choisie ne sont pas sélectionnables. Plusieurs sous-comptes peuvent être sélectionnés et importés dans plusieurs comptes en une seule confirmation. Les affectations choisies sont revérifiées côté serveur ; elles ne modifient pas les identifiants enregistrés dans les fiches des comptes. L’import depuis la page d’un compte permet toujours de choisir un sous-compte précis. Le contrôle des fichiers déjà importés reste propre au compte de destination.
 
 Les descriptions commençant par « Virement » et les paiements de facture Visa/Mastercard sont proposés comme transferts. Les autres entrées restent des revenus proposés, y compris les transferts de fonds externes dont la nature doit être vérifiée. Les frais sont des dépenses ; intérêts et bonis sont des revenus. L’appariement des deux côtés d’un virement n’est pas automatique.
 
@@ -153,9 +153,13 @@ Les montants bruts restent en centimes. Les textes importés sont des chaînes
 littérales, jamais des formules. Les entiers de plus de 15 chiffres sont conservés
 comme texte pour préserver leur précision. Un texte dépassant la limite Excel
 de 32 767 caractères ou contenant un caractère XML interdit bloque l’export
-avec un message explicite. Les pièces jointes ne sont pas intégrées : l’onglet
-`D_documents` contient leurs métadonnées. Cet export ne remplace pas la sauvegarde
-de la base et des fichiers décrite ci-dessous.
+avec un message explicite. L’export est une archive ZIP qui contient le classeur
+Excel et les justificatifs des transactions sélectionnées, rangés dans
+`justificatifs/`. L’onglet `D_supporting_documents` associe chaque nom de fichier
+à son chemin relatif et à l’identifiant de transaction ; dans le Journal standard,
+le nombre de justificatifs ouvre le premier fichier de la transaction.
+Cet export ne remplace pas la sauvegarde de la base et des fichiers décrite
+ci-dessous.
 
 Par défaut, tous les chemins sont relatifs au dossier `backend/` :
 

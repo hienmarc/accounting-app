@@ -43,6 +43,7 @@ test("graphiques TanStack, filtres, infobulles et affichage mobile", async ({
         transaction_count: empty ? 0 : 4,
         missing_documents: 0,
         accounts: [account],
+        transactions: [],
         expenses: [],
         charts: {
           granularity: all ? "month" : "day",

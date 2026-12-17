@@ -26,6 +26,8 @@ class ParsedTransaction:
     fingerprint: str
     raw_data: str
     line: int
+    source_category: str = ""
+    notes: str = ""
 
     def public(self):
         return asdict(self)
@@ -71,6 +73,178 @@ def parse_date(value):
     raise ImportError(
         f"Date invalide : {value} (attendu AAAA-MM-JJ, AAAA/MM/JJ ou JJ/MM/AAAA)"
     )
+
+
+def csv_table(content: bytes):
+    if b"\x00" in content:
+        raise ImportError("Ce fichier n’est pas un CSV texte.")
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = content.decode("cp1252")
+    try:
+        dialect = csv.Sniffer().sniff(text[:8192], delimiters=",;\t")
+        delimiter = dialect.delimiter
+    except csv.Error:
+        delimiter = ","
+    try:
+        rows = [
+            (i, row)
+            for i, row in enumerate(
+                csv.reader(io.StringIO(text), delimiter=delimiter, strict=True), 1
+            )
+            if any(c.strip() for c in row)
+        ]
+    except csv.Error as exc:
+        raise ImportError(f"CSV invalide : {exc}") from exc
+    if not rows:
+        raise ImportError("Le fichier ne contient aucune transaction.")
+    return rows
+
+
+def parse_column_mapping(value):
+    try:
+        mapping = json.loads(value)
+    except (ValueError, TypeError):
+        raise ImportError("L’association des colonnes est invalide.") from None
+    fields = {
+        "date",
+        "description",
+        "amount",
+        "debit",
+        "credit",
+        "card_label",
+        "category",
+        "notes",
+    }
+    if (
+        not isinstance(mapping, dict)
+        or set(mapping) - fields
+        or any(
+            column is not None
+            and (not isinstance(column, int) or isinstance(column, bool) or column < 0)
+            for column in mapping.values()
+        )
+    ):
+        raise ImportError("L’association des colonnes est invalide.")
+    return mapping
+
+
+def csv_columns(content: bytes):
+    rows = csv_table(content)
+    return {
+        "columns": [
+            cell.strip() or f"Colonne {index + 1}"
+            for index, cell in enumerate(rows[0][1])
+        ],
+        "sample_rows": [row for _, row in rows[1:4]],
+    }
+
+
+def parse_mapped_csv(content: bytes, account_kind: str, mapping: dict):
+    rows = csv_table(content)
+    headers = rows[0][1]
+    required = ("date", "description")
+    if any(mapping.get(field) is None for field in required):
+        raise ImportError("Associez une colonne à la date et à la description.")
+    has_amount = mapping.get("amount") is not None
+    has_any_split_amount = (
+        mapping.get("debit") is not None or mapping.get("credit") is not None
+    )
+    has_split_amounts = (
+        mapping.get("debit") is not None and mapping.get("credit") is not None
+    )
+    if (has_amount and has_any_split_amount) or (
+        not has_amount and not has_split_amounts
+    ):
+        raise ImportError(
+            "Associez soit un montant, soit les deux colonnes débit et crédit."
+        )
+    columns = [column for column in mapping.values() if column is not None]
+    if len(columns) != len(set(columns)):
+        raise ImportError("Chaque champ doit être associé à une colonne distincte.")
+    if any(column >= len(headers) for column in columns):
+        raise ImportError("Une colonne sélectionnée est absente du fichier.")
+    data_rows = rows[1:]
+    if not data_rows:
+        raise ImportError("Le fichier ne contient aucune transaction.")
+    result = []
+    for line, row in data_rows:
+        try:
+            values = {
+                field: row[column].strip() if column is not None else ""
+                for field, column in mapping.items()
+            }
+            d = parse_date(values["date"])
+            description = values["description"]
+            if not description:
+                raise ImportError("Description manquante")
+            if len(description) > 2000:
+                raise ImportError("Description ou identifiant de carte trop long")
+            if has_amount:
+                if not values["amount"]:
+                    raise ImportError("Montant manquant")
+                bank_amount = cents(values["amount"])
+            else:
+                if not values["debit"] and not values["credit"]:
+                    raise ImportError("Montant manquant")
+                debit = cents(values["debit"])
+                credit = cents(values["credit"])
+                if debit < 0 or credit < 0 or (debit and credit):
+                    raise ImportError(
+                        "Les colonnes débit et crédit doivent être positives et une seule peut être remplie."
+                    )
+                bank_amount = (
+                    debit - credit if account_kind == "credit_card" else credit - debit
+                )
+            card = values.get("card_label", "")
+            if len(card) > 255 or len(values.get("notes", "")) > 5000:
+                raise ImportError("Libellé ou notes trop longs")
+            signed = -bank_amount if account_kind == "credit_card" else bank_amount
+            kind = "income" if signed >= 0 else "expense"
+            label = norm(description)
+            if (
+                account_kind == "credit_card"
+                and bank_amount < 0
+                and any(word in label for word in ("paiement", "payment"))
+            ):
+                kind = "transfer"
+            if account_kind == "checking" and (
+                label.startswith("virement")
+                or (
+                    "paiement facture" in label
+                    and any(
+                        word in label
+                        for word in ("visa", "mastercard", "carte de credit")
+                    )
+                )
+            ):
+                kind = "transfer"
+            fingerprint = hashlib.sha256(
+                json.dumps(
+                    [d, description, bank_amount, card], ensure_ascii=False
+                ).encode()
+            ).hexdigest()
+            result.append(
+                ParsedTransaction(
+                    d,
+                    description,
+                    abs(bank_amount),
+                    bank_amount,
+                    card,
+                    kind,
+                    fingerprint,
+                    json.dumps(row, ensure_ascii=False),
+                    line,
+                    values.get("category", ""),
+                    values.get("notes", ""),
+                )
+            )
+        except (ImportError, IndexError) as exc:
+            raise ImportError(f"Ligne {line} : {exc}") from exc
+    if len(result) > 10000:
+        raise ImportError("Maximum 10 000 transactions par import.")
+    return result
 
 
 def parse_csv(content: bytes, account_kind: str):

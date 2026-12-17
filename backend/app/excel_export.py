@@ -10,9 +10,12 @@ import posixpath
 import re
 from copy import deepcopy
 from datetime import date, datetime
+from functools import lru_cache
 from importlib.resources import files
 from xml.etree import ElementTree as ET
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
+
+from .storage import safe_filename
 
 MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -23,6 +26,7 @@ TEMPLATE = files("app").joinpath("templates/comptoir_export.xlsx")
 TRANSACTIONS = 2000
 ACCOUNTS = 200
 EXCEL_ROWS = 1_048_576
+SUPPORTING_DOCUMENT_COLUMNS = ("filename", "relative_path", "transaction_id")
 INVALID_XML = re.compile("[^\x09\x0a\x0d\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 
 
@@ -31,6 +35,10 @@ class ExcelExportError(ValueError):
 
 
 class ExcelSelectionNotFound(LookupError):
+    pass
+
+
+class ExcelTemplateValidationError(ValueError):
     pass
 
 
@@ -83,6 +91,17 @@ def select_export_data(snapshot, company_id, account_ids, start_date, end_date):
         for r in snapshot.get("documents", {}).get("rows", [])
         if r["transaction_id"] in tx_ids
     ]
+    selected_rows["supporting_documents"] = {
+        "columns": list(SUPPORTING_DOCUMENT_COLUMNS),
+        "rows": [
+            {
+                "filename": document["filename"],
+                "relative_path": supporting_document_path(index, document["filename"]),
+                "transaction_id": document["transaction_id"],
+            }
+            for index, document in enumerate(selected_rows["documents"], 1)
+        ],
+    }
     selected_rows["transfer_links"] = [
         r
         for r in snapshot.get("transfer_links", {}).get("rows", [])
@@ -90,9 +109,17 @@ def select_export_data(snapshot, company_id, account_ids, start_date, end_date):
         and r["incoming_transaction_id"] in tx_ids
     ]
     return {
-        name: {**data, "rows": selected_rows.get(name, data["rows"])}
+        name: (
+            selected_rows[name]
+            if name == "supporting_documents"
+            else {**data, "rows": selected_rows.get(name, data["rows"])}
+        )
         for name, data in snapshot.items()
-    }
+    } | {"supporting_documents": selected_rows["supporting_documents"]}
+
+
+def supporting_document_path(index, filename):
+    return f"justificatifs/{index:05d}_{safe_filename(filename)}"
 
 
 def tag(name):
@@ -107,10 +134,20 @@ def column(index):
     return result
 
 
-def cell_text(cell):
+def cell_text(cell, shared_strings=()):
     if cell.get("t") == "inlineStr":
         return "".join(cell.itertext())
-    return cell.findtext("x:v", default="", namespaces=NS)
+    value = cell.findtext("x:v", default="", namespaces=NS)
+    if cell.get("t") == "s" and value:
+        return shared_strings[int(value)]
+    return value
+
+
+def _shared_strings(archive):
+    if "xl/sharedStrings.xml" not in archive.namelist():
+        return ()
+    root = ET.fromstring(archive.read("xl/sharedStrings.xml"))
+    return tuple("".join(item.itertext()) for item in root.findall("x:si", NS))
 
 
 def write_value(cell, value, source=""):
@@ -160,14 +197,297 @@ def relationships(archive, part):
     if rel_path not in archive.namelist():
         return {}
     return {
-        r.get("Id"): (
-            r.get("Target").lstrip("/")
-            if r.get("Target").startswith("/")
-            else posixpath.normpath(posixpath.join(parent, r.get("Target")))
-        )
+        r.get("Id"): _relationship_target(parent, r.get("Target"))
         for r in ET.fromstring(archive.read(rel_path))
         if r.get("TargetMode") != "External"
     }
+
+
+def _relationship_target(parent, target):
+    return (
+        target.lstrip("/")
+        if target.startswith("/")
+        else posixpath.normpath(posixpath.join(parent, target))
+    )
+
+
+def _workbook_parts(archive):
+    workbook = ET.fromstring(archive.read("xl/workbook.xml"))
+    workbook_rels = relationships(archive, "xl/workbook.xml")
+    paths = {}
+    for sheet in workbook.find("x:sheets", NS):
+        name = sheet.get("name")
+        relation_id = sheet.get(f"{{{REL}}}id")
+        if not name or name in paths or relation_id not in workbook_rels:
+            raise ExcelTemplateValidationError(
+                "Le classeur contient des onglets ou des liens invalides."
+            )
+        paths[name] = workbook_rels[relation_id]
+    return workbook, paths
+
+
+def _inspect_data_sheets(archive):
+    _, paths = _workbook_parts(archive)
+    shared = _shared_strings(archive)
+    schemas = {}
+    for name, sheet_path in paths.items():
+        if not name.startswith("D_"):
+            continue
+        sheet = ET.fromstring(archive.read(sheet_path))
+        header_row = sheet.find("x:sheetData/x:row[@r='1']", NS)
+        if header_row is None:
+            raise ExcelTemplateValidationError(
+                f"L’onglet « {name} » doit avoir ses en-têtes à la première ligne."
+            )
+        sheet_headers = tuple(
+            cell_text(cell, shared)
+            for cell in header_row.findall("x:c", NS)
+        )
+        parts = sheet.findall("x:tableParts/x:tablePart", NS)
+        if len(parts) != 1:
+            raise ExcelTemplateValidationError(
+                f"L’onglet « {name} » doit contenir un seul tableau Excel."
+            )
+        sheet_rels = relationships(archive, sheet_path)
+        table_path = sheet_rels.get(parts[0].get(f"{{{REL}}}id"))
+        if not table_path:
+            raise ExcelTemplateValidationError(
+                f"Le tableau Excel de l’onglet « {name} » est introuvable."
+            )
+        table = ET.fromstring(archive.read(table_path))
+        table_name = table.get("name", "")
+        columns = tuple(
+            column.get("name", "")
+            for column in table.findall("x:tableColumns/x:tableColumn", NS)
+        )
+        while sheet_headers and not sheet_headers[-1]:
+            sheet_headers = sheet_headers[:-1]
+        if not columns or sheet_headers != columns:
+            raise ExcelTemplateValidationError(
+                f"Les en-têtes de l’onglet « {name} » doivent correspondre "
+                "aux colonnes de son tableau Excel."
+            )
+        schemas[name] = {"table_name": table_name, "columns": columns}
+    return schemas
+
+
+@lru_cache(maxsize=1)
+def data_sheet_schema():
+    with TEMPLATE.open("rb") as stream, ZipFile(stream) as archive:
+        schemas = _inspect_data_sheets(archive)
+    return tuple(
+        {
+            "sheet_name": name,
+            "table_name": schema["table_name"],
+            "columns": schema["columns"],
+        }
+        for name, schema in schemas.items()
+    )
+
+
+def validate_template(content):
+    try:
+        with ZipFile(io.BytesIO(content)) as archive:
+            infos = archive.infolist()
+            if (
+                len(infos) > 2000
+                or sum(info.file_size for info in infos) > 100 * 1024 * 1024
+                or len({info.filename for info in infos}) != len(infos)
+            ):
+                raise ExcelTemplateValidationError(
+                    "Le classeur Excel est trop complexe ou contient des entrées en double."
+                )
+            if archive.testzip() is not None:
+                raise ExcelTemplateValidationError(
+                    "Le fichier Excel est endommagé."
+                )
+            actual = _inspect_data_sheets(archive)
+    except ExcelTemplateValidationError:
+        raise
+    except (
+        AttributeError,
+        BadZipFile,
+        IndexError,
+        KeyError,
+        NotImplementedError,
+        OSError,
+        ET.ParseError,
+        RuntimeError,
+        TypeError,
+        ValueError,
+    ):
+        raise ExcelTemplateValidationError(
+            "Le fichier doit être un classeur Excel .xlsx valide avec des onglets DATA."
+        ) from None
+
+    expected = {
+        schema["sheet_name"]: {
+            "table_name": schema["table_name"],
+            "columns": schema["columns"],
+        }
+        for schema in data_sheet_schema()
+    }
+    missing = expected.keys() - actual.keys()
+    extra = actual.keys() - expected.keys()
+    if missing or extra:
+        details = []
+        if missing:
+            details.append("onglets manquants : " + ", ".join(sorted(missing)))
+        if extra:
+            details.append("onglets DATA inconnus : " + ", ".join(sorted(extra)))
+        raise ExcelTemplateValidationError(
+            "Le classeur ne respecte pas le schéma DATA requis (" + "; ".join(details) + ")."
+        )
+    for name, required in expected.items():
+        current = actual[name]
+        if current["table_name"] != required["table_name"]:
+            raise ExcelTemplateValidationError(
+                f"Le tableau de « {name} » doit se nommer « {required['table_name']} »."
+            )
+        if current["columns"] != required["columns"]:
+            raise ExcelTemplateValidationError(
+                f"Les colonnes de « {name} » doivent être exactement : "
+                + ", ".join(required["columns"])
+                + "."
+            )
+
+
+def data_only_template():
+    patches = {}
+    with TEMPLATE.open("rb") as stream, ZipFile(stream) as archive:
+        workbook, paths = _workbook_parts(archive)
+        _inspect_data_sheets(archive)
+        shared = _shared_strings(archive)
+        schemas = data_sheet_schema()
+        first_data_sheet = schemas[0]["sheet_name"]
+        sheets_node = workbook.find("x:sheets", NS)
+        sheet_rel_ids = {
+            sheet.get(f"{{{REL}}}id")
+            for sheet in sheets_node
+            if sheet.get("name", "").startswith("D_")
+        }
+        for sheet in list(sheets_node):
+            if not sheet.get("name", "").startswith("D_"):
+                sheets_node.remove(sheet)
+            else:
+                sheet.attrib.pop("state", None)
+        defined_names = workbook.find("x:definedNames", NS)
+        if defined_names is not None:
+            workbook.remove(defined_names)
+        book_views = workbook.find("x:bookViews", NS)
+        if book_views is not None:
+            for view in book_views:
+                view.set("activeTab", "0")
+
+        rels_path = "xl/_rels/workbook.xml.rels"
+        rels = ET.fromstring(archive.read(rels_path))
+        for relationship in list(rels):
+            if relationship.get("Type", "").endswith("/worksheet") and (
+                relationship.get("Id") not in sheet_rel_ids
+            ):
+                rels.remove(relationship)
+        patches["xl/workbook.xml"] = workbook
+        patches[rels_path] = rels
+
+        for schema in schemas:
+            name = schema["sheet_name"]
+            sheet_path = paths[name]
+            sheet = ET.fromstring(archive.read(sheet_path))
+            sheet_views = sheet.find("x:sheetViews", NS)
+            if sheet_views is not None:
+                for view in sheet_views:
+                    if name == first_data_sheet:
+                        view.set("tabSelected", "1")
+                    else:
+                        view.attrib.pop("tabSelected", None)
+            table_part = sheet.find("x:tableParts/x:tablePart", NS)
+            table_rels_path = posixpath.join(
+                posixpath.dirname(sheet_path),
+                "_rels",
+                posixpath.basename(sheet_path) + ".rels",
+            )
+            table_rels = ET.fromstring(archive.read(table_rels_path))
+            table_relation = next(
+                relation
+                for relation in table_rels
+                if relation.get("Id") == table_part.get(f"{{{REL}}}id")
+            )
+            table_path = _relationship_target(
+                posixpath.dirname(sheet_path), table_relation.get("Target")
+            )
+            table = ET.fromstring(archive.read(table_path))
+            fill_raw(
+                sheet,
+                table,
+                {"columns": list(schema["columns"]), "rows": []},
+                name,
+                shared,
+            )
+            patches[sheet_path] = sheet
+            patches[table_rels_path] = table_rels
+            patches[table_path] = table
+
+        keep_parts = {
+            "[Content_Types].xml",
+            "_rels/.rels",
+            "xl/workbook.xml",
+            rels_path,
+        }
+        root_rels = ET.fromstring(archive.read("_rels/.rels"))
+        for relation in root_rels:
+            if relation.get("TargetMode") != "External":
+                keep_parts.add(
+                    _relationship_target("", relation.get("Target", ""))
+                )
+        for relation in rels:
+            if (
+                relation.get("Type", "").endswith("/worksheet")
+                and relation.get("Id") not in sheet_rel_ids
+            ):
+                continue
+            if relation.get("TargetMode") != "External":
+                keep_parts.add(
+                    _relationship_target("xl", relation.get("Target", ""))
+                )
+        for schema in schemas:
+            sheet_path = paths[schema["sheet_name"]]
+            keep_parts.add(sheet_path)
+            table_rels_path = posixpath.join(
+                posixpath.dirname(sheet_path),
+                "_rels",
+                posixpath.basename(sheet_path) + ".rels",
+            )
+            keep_parts.add(table_rels_path)
+            table_rels = patches[table_rels_path]
+            for relation in table_rels:
+                if relation.get("TargetMode") != "External":
+                    keep_parts.add(
+                        _relationship_target(
+                            posixpath.dirname(sheet_path), relation.get("Target", "")
+                        )
+                    )
+
+        content_types = ET.fromstring(archive.read("[Content_Types].xml"))
+        for override in list(content_types):
+            part_name = override.get("PartName", "").lstrip("/")
+            if part_name and part_name not in keep_parts:
+                content_types.remove(override)
+        patches["[Content_Types].xml"] = content_types
+
+        output = io.BytesIO()
+        with ZipFile(output, "w", compression=ZIP_DEFLATED) as result:
+            for part in archive.infolist():
+                if part.filename not in keep_parts:
+                    continue
+                payload = (
+                    ET.tostring(
+                        patches[part.filename], encoding="utf-8", xml_declaration=True
+                    )
+                    if part.filename in patches
+                    else archive.read(part.filename)
+                )
+                result.writestr(part, payload)
+    return output.getvalue()
 
 
 def resize_table(table, reference):
@@ -177,10 +497,16 @@ def resize_table(table, reference):
         auto_filter.set("ref", reference)
 
 
-def fill_raw(sheet, table, source, name):
+def fill_raw(sheet, table, source, name, shared_strings=()):
     data = sheet.find("x:sheetData", NS)
-    header, sample = list(data)[:2]
-    expected = [cell_text(c) for c in header]
+    original_rows = list(data)
+    if not original_rows:
+        raise ExcelTemplateValidationError(
+            f"L’onglet « D_{name} » ne contient pas d’en-têtes."
+        )
+    header = original_rows[0]
+    sample = original_rows[1] if len(original_rows) > 1 else header
+    expected = [cell_text(c, shared_strings) for c in header]
     if source["columns"] != expected:
         raise ExcelExportError(
             f"Le modèle Excel doit être mis à jour : colonnes différentes pour {name}."
@@ -349,6 +675,7 @@ def fill_template(
         )
 
     with TEMPLATE.open("rb") as stream, ZipFile(stream) as archive:
+        shared = _shared_strings(archive)
         book = ET.fromstring(archive.read("xl/workbook.xml"))
         book_rels = relationships(archive, "xl/workbook.xml")
         paths = {
@@ -373,7 +700,13 @@ def fill_template(
                 tables[name] = ET.fromstring(archive.read(path))
         for name in expected:
             source = snapshot.get(name, {"columns": ["version_num"], "rows": []})
-            fill_raw(sheets["D_" + name], tables["D_" + name], source, name)
+            fill_raw(
+                sheets["D_" + name],
+                tables["D_" + name],
+                source,
+                name,
+                shared,
+            )
 
         grow_presentation(
             sheets["Journal"],
@@ -396,6 +729,32 @@ def fill_template(
         for row in sheets["Journal"].findall("x:sheetData/x:row", NS):
             number = int(row.get("r"))
             if number >= 7:
+                document_count = (
+                    f"COUNTIFS(raw_supporting_documents[transaction_id],B{number})"
+                )
+                workbook_directory = (
+                    f'LEFT(CELL("filename",A{number}),'
+                    f'FIND("[",CELL("filename",A{number}))-1)'
+                )
+                raw_file_uri = (
+                    f'IF(INFO("system")="pcdos",'
+                    f'"file:///"&SUBSTITUTE({workbook_directory},CHAR(92),"/"),'
+                    f'IF(LEFT({workbook_directory},1)="/",'
+                    f'"file://"&{workbook_directory},'
+                    f'"file:///Volumes/"&SUBSTITUTE({workbook_directory},":","/")))'
+                )
+                file_uri = (
+                    f'SUBSTITUTE(SUBSTITUTE(SUBSTITUTE({raw_file_uri},'
+                    f'"%","%25")," ","%20"),"#","%23")'
+                )
+                write_formula(
+                    row.find(f"x:c[@r='M{number}']", NS),
+                    f'IF(B{number}="","",IF({document_count}=0,0,'
+                    f'HYPERLINK({file_uri}&'
+                    f'INDEX(raw_supporting_documents[relative_path],'
+                    f'MATCH(B{number},raw_supporting_documents[transaction_id],0)),'
+                    f'{document_count})))',
+                )
                 write_formula(
                     row.find(f"x:c[@r='N{number}']", NS),
                     f'IF(B{number}="","",E{number}=\'Synthèse\'!$C$5)',
@@ -427,7 +786,7 @@ def fill_template(
                     formula.text,
                 )
         set_cell(sheets["Synthèse"], "C5", company_id)
-        set_cell(sheets["Synthèse"], "B2", "Comptoir — synthèse de l’export")
+        set_cell(sheets["Synthèse"], "B2", "Compta — synthèse de l’export")
         set_cell(sheets["Synthèse"], "B6", "Période exportée")
         period_label = (
             f"{start_date.isoformat()} au {end_date.isoformat()}"
@@ -498,7 +857,7 @@ def fill_template(
         set_cell(
             guide,
             "C8",
-            "Les onglets D_* sont déjà remplis. Les fichiers PDF et images restent dans le stockage de l’app.",
+            "Le ZIP contient les justificatifs sélectionnés dans justificatifs/. Les chemins sont listés dans D_supporting_documents ; la colonne Justificatifs (#) du Journal ouvre le premier fichier de la transaction.",
         )
         set_cell(
             guide,
@@ -513,7 +872,7 @@ def fill_template(
         set_cell(
             guide,
             "C53",
-            "Schéma de Comptoir. Catégories et règles globales incluses. Liaisons de transferts incluses si leurs deux transactions sont exportées.",
+            "Schéma de Compta. Catégories et règles globales incluses. Liaisons de transferts incluses si leurs deux transactions sont exportées.",
         )
         chart_path = "xl/drawings/charts/chart1.xml"
         chart = ET.fromstring(archive.read(chart_path))
@@ -560,3 +919,60 @@ def fill_template(
                 )
                 result.writestr(part, payload)
         return output.getvalue()
+
+
+def fill_custom_template(
+    snapshot, content, company_id=None, account_ids=None, start_date=None, end_date=None
+):
+    validate_template(content)
+    snapshot = select_export_data(
+        snapshot, company_id, account_ids, start_date, end_date
+    )
+    if any(len(table["rows"]) + 1 > EXCEL_ROWS for table in snapshot.values()):
+        raise ExcelExportError(
+            "Une table dépasse le nombre de lignes pris en charge par Excel."
+        )
+
+    patches = {}
+    with ZipFile(io.BytesIO(content)) as archive:
+        workbook, paths = _workbook_parts(archive)
+        shared = _shared_strings(archive)
+        for schema in data_sheet_schema():
+            sheet_name = schema["sheet_name"]
+            table_name = sheet_name.removeprefix("D_")
+            sheet_path = paths[sheet_name]
+            sheet = ET.fromstring(archive.read(sheet_path))
+            table_part = sheet.find("x:tableParts/x:tablePart", NS)
+            table_path = relationships(archive, sheet_path)[
+                table_part.get(f"{{{REL}}}id")
+            ]
+            table = ET.fromstring(archive.read(table_path))
+            source = snapshot.get(
+                table_name,
+                {"columns": list(schema["columns"]), "rows": []},
+            )
+            fill_raw(sheet, table, source, table_name, shared)
+            dimension = sheet.find("x:dimension", NS)
+            if dimension is not None:
+                sheet.remove(dimension)
+            patches[sheet_path] = sheet
+            patches[table_path] = table
+
+        calc = workbook.find("x:calcPr", NS)
+        if calc is None:
+            calc = ET.SubElement(workbook, tag("calcPr"))
+        calc.attrib.update(calcMode="auto", fullCalcOnLoad="1", forceFullCalc="1")
+        patches["xl/workbook.xml"] = workbook
+
+        output = io.BytesIO()
+        with ZipFile(output, "w", compression=ZIP_DEFLATED) as result:
+            for part in archive.infolist():
+                payload = (
+                    ET.tostring(
+                        patches[part.filename], encoding="utf-8", xml_declaration=True
+                    )
+                    if part.filename in patches
+                    else archive.read(part.filename)
+                )
+                result.writestr(part, payload)
+    return output.getvalue()

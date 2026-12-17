@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  ArrowLeft,
   Download,
   Upload,
   Pencil,
@@ -26,6 +27,29 @@ import {
   TransactionTable,
 } from "../components/ui";
 import { useExportViewDefaults } from "../components/export-view";
+import { useLocalStorageState } from "../hooks/use-local-storage-state";
+
+type AccountFilters = {
+  month: string;
+  all: boolean;
+  query: string;
+  kind: string;
+  missing: boolean;
+};
+
+function isAccountFilters(value: unknown): value is AccountFilters {
+  if (!value || typeof value !== "object") return false;
+  const filters = value as Record<string, unknown>;
+  return (
+    typeof filters.month === "string" &&
+    /^\d{4}-\d{2}$/.test(filters.month) &&
+    typeof filters.all === "boolean" &&
+    typeof filters.query === "string" &&
+    typeof filters.kind === "string" &&
+    typeof filters.missing === "boolean"
+  );
+}
+
 export const Route = createFileRoute("/accounts/$accountId")({
   validateSearch: (search: Record<string, unknown>): { month?: string } => ({
     month:
@@ -37,13 +61,29 @@ export const Route = createFileRoute("/accounts/$accountId")({
 });
 function AccountPage() {
   const search = Route.useSearch();
-  const { accountId } = Route.useParams(),
-    [month, setMonth] = useState(search.month || currentMonth()),
-    [all, setAll] = useState(false),
-    [query, setQuery] = useState(""),
-    [kind, setKind] = useState(""),
-    [missing, setMissing] = useState(false),
-    [editing, setEditing] = useState(false),
+  const { accountId } = Route.useParams();
+  const [filters, setFilters] = useLocalStorageState(
+    `accounting-app:account-filters:${accountId}`,
+    {
+      month: search.month || currentMonth(),
+      all: false,
+      query: "",
+      kind: "",
+      missing: false,
+    },
+    isAccountFilters,
+  );
+  const { month, all, query, kind, missing } = filters;
+  useEffect(() => {
+    if (search.month) {
+      setFilters((current) => ({
+        ...current,
+        month: search.month!,
+        all: false,
+      }));
+    }
+  }, [search.month, setFilters]);
+  const [editing, setEditing] = useState(false),
     [tab, setTab] = useState<"transactions" | "imports">("transactions"),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -102,6 +142,16 @@ function AccountPage() {
         <span>/</span>
         {a?.name || "Compte"}
       </div>
+      {a && (
+        <Link
+          to="/companies/$companyId"
+          params={{ companyId: a.company_id }}
+          className="back-link page-back"
+        >
+          <ArrowLeft size={16} />
+          Retour à l’entreprise
+        </Link>
+      )}
       <div className="page-heading">
         <div>
           <div className="eyebrow">
@@ -164,13 +214,23 @@ function AccountPage() {
                 aria-label="Rechercher une transaction"
                 placeholder="Description, catégorie, carte…"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) =>
+                  setFilters((current) => ({
+                    ...current,
+                    query: e.target.value,
+                  }))
+                }
               />
             </div>
             <select
               aria-label="Filtrer par nature"
               value={kind}
-              onChange={(e) => setKind(e.target.value)}
+              onChange={(e) =>
+                setFilters((current) => ({
+                  ...current,
+                  kind: e.target.value,
+                }))
+              }
             >
               <option value="">Toutes les natures</option>
               <option value="income">Revenus</option>
@@ -183,7 +243,11 @@ function AccountPage() {
               disabled={all}
               value={month}
               onChange={(e) => {
-                if (e.target.value) setMonth(e.target.value);
+                if (e.target.value)
+                  setFilters((current) => ({
+                    ...current,
+                    month: e.target.value,
+                  }));
               }}
             />
             <a
@@ -199,7 +263,12 @@ function AccountPage() {
               <input
                 type="checkbox"
                 checked={all}
-                onChange={(e) => setAll(e.target.checked)}
+                onChange={(e) =>
+                  setFilters((current) => ({
+                    ...current,
+                    all: e.target.checked,
+                  }))
+                }
               />
               Tous les mois
             </label>
@@ -207,7 +276,12 @@ function AccountPage() {
               <input
                 type="checkbox"
                 checked={missing}
-                onChange={(e) => setMissing(e.target.checked)}
+                onChange={(e) =>
+                  setFilters((current) => ({
+                    ...current,
+                    missing: e.target.checked,
+                  }))
+                }
               />
               Dépenses sans justificatif
             </label>

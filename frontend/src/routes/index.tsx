@@ -2,19 +2,39 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowUpRight, Building2, Plus, Pencil } from "lucide-react";
 import { type Company, useApi } from "../api";
-import { CompanyForm, Empty, ErrorBox, Loading, Modal } from "../components/ui";
+import {
+  CompanyForm,
+  Empty,
+  ErrorBox,
+  HelpTip,
+  Loading,
+  Modal,
+} from "../components/ui";
+import { useLocalStorageState } from "../hooks/use-local-storage-state";
+
+function isShowArchived(value: unknown): value is boolean {
+  return typeof value === "boolean";
+}
+
 export const Route = createFileRoute("/")({ component: Home });
 function Home() {
   const { data, error, reload } = useApi<Company[]>("/companies");
   const [editing, setEditing] = useState<Company | "new" | null>(null);
-  const [showArchived, setShowArchived] = useState(false);
+  const [showArchived, setShowArchived] = useLocalStorageState(
+    "accounting-app:home-filters",
+    false,
+    isShowArchived,
+  );
   return (
     <>
       <div className="breadcrumb">Espace de travail</div>
       <div className="page-heading">
         <div>
           <div className="eyebrow">VOTRE VUE D’ENSEMBLE</div>
-          <h1>Mes entreprises</h1>
+          <h1>
+            Mes entreprises
+            <HelpTip text="Chaque entreprise possède son propre tableau de bord, ses comptes, ses transactions et ses justificatifs." />
+          </h1>
           <p>Un espace dédié pour les finances de chaque entreprise.</p>
         </div>
         <button className="button" onClick={() => setEditing("new")}>

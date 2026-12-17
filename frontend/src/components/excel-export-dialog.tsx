@@ -1,7 +1,13 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Download } from "lucide-react";
-import { currentMonth, useApi, type Company, type Account } from "../api";
-import { ErrorBox, Loading, Modal } from "./ui";
+import {
+  currentMonth,
+  useApi,
+  type Company,
+  type Account,
+  type ExcelTemplateLibrary,
+} from "../api";
+import { ErrorBox, HelpTip, Loading, Modal } from "./ui";
 import { type ExportView, type ExportPeriodMode } from "./export-view";
 
 export type ExportDefaults = ExportView & {
@@ -24,7 +30,13 @@ export function ExportDialog({
   onClose: () => void;
 }) {
   const { data, error: loadError, reload } = useApi<Options>("/export/options");
+  const {
+    data: templateLibrary,
+    error: templateError,
+    reload: reloadTemplates,
+  } = useApi<ExcelTemplateLibrary>("/export/templates");
   const [companyId, setCompanyId] = useState(initial.companyId || "");
+  const [templateId, setTemplateId] = useState("");
   const [mode, setMode] = useState<ExportPeriodMode>(initial.mode);
   const [month, setMonth] = useState(initial.month || currentMonth());
   const [year, setYear] = useState(
@@ -84,6 +96,7 @@ export function ExportDialog({
     try {
       const params = new URLSearchParams();
       if (companyId) params.set("company_id", companyId);
+      if (templateId) params.set("template_id", templateId);
       if (selected !== null)
         chosen.forEach((id) => params.append("account_ids", id));
       if (mode === "month") params.set("month", month);
@@ -98,7 +111,7 @@ export function ExportDialog({
         throw new Error(
           typeof body?.detail === "string"
             ? body.detail
-            : "Impossible de générer le fichier Excel. Réessayez.",
+            : "Impossible de générer l’archive ZIP. Réessayez.",
         );
       }
       const url = URL.createObjectURL(await response.blob());
@@ -107,7 +120,7 @@ export function ExportDialog({
       link.download =
         response.headers
           .get("Content-Disposition")
-          ?.match(/filename="([^"]+)"/)?.[1] || "Comptoir_export.xlsx";
+          ?.match(/filename="([^"]+)"/)?.[1] || "Compta_export.zip";
       document.body.append(link);
       link.click();
       link.remove();
@@ -117,7 +130,7 @@ export function ExportDialog({
       setError(
         error instanceof Error
           ? error.message
-          : "Impossible de télécharger le fichier Excel.",
+          : "Impossible de télécharger l’archive ZIP.",
       );
     } finally {
       pending.current = false;
@@ -128,15 +141,51 @@ export function ExportDialog({
   return (
     <Modal title="Paramètres de l’export Excel" onClose={close}>
       <form className="form" onSubmit={download}>
-        <ErrorBox message={loadError || error} />
+        <ErrorBox message={loadError || templateError || error} />
         {loadError && (
           <button type="button" className="button secondary" onClick={reload}>
             Réessayer le chargement
           </button>
         )}
+        {templateError && (
+          <button
+            type="button"
+            className="button secondary"
+            onClick={reloadTemplates}
+          >
+            Réessayer le chargement des modèles
+          </button>
+        )}
         {!data && !loadError && <Loading />}
+        {!templateLibrary && !templateError && <Loading />}
         {data && (
           <>
+            {templateLibrary && (
+              <label>
+                Modèle Excel
+                <select
+                  aria-label="Modèle Excel"
+                  value={templateId}
+                  disabled={busy}
+                  onChange={(event) => setTemplateId(event.target.value)}
+                >
+                  <option value="">Compta — Standard</option>
+                  {templateLibrary.templates.map((template) => (
+                    <option key={template.id} value={template.id}>
+                      {template.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="helper">
+                  Le modèle choisi servira pour cet export.
+                </span>
+              </label>
+            )}
+            <p className="helper">
+              Le téléchargement inclut le classeur Excel et les justificatifs
+              des transactions sélectionnées dans une archive ZIP.{" "}
+              <HelpTip text="Après extraction, gardez le dossier justificatifs à côté du classeur. Cet export n’est pas une sauvegarde de la base complète." />
+            </p>
             <label>
               Entreprise
               <select
@@ -274,7 +323,12 @@ export function ExportDialog({
           <button
             type="submit"
             className="button"
-            disabled={busy || !data || Boolean(loadError)}
+            disabled={
+              busy ||
+              !data ||
+              !templateLibrary ||
+              Boolean(loadError || templateError)
+            }
             aria-busy={busy}
           >
             {busy ? (
@@ -282,7 +336,7 @@ export function ExportDialog({
             ) : (
               <Download size={16} />
             )}
-            {busy ? "Export en cours…" : "Télécharger Excel"}
+            {busy ? "Export en cours…" : "Télécharger l’archive ZIP"}
           </button>
         </div>
       </form>

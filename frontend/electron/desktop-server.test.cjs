@@ -44,7 +44,7 @@ test("renders the TanStack Start application", async () => {
   const html = await response.text();
 
   assert.equal(response.status, 200);
-  assert.match(html, /Comptoir|Mes entreprises/);
+  assert.match(html, /Compta|Mes entreprises/);
 });
 
 test("proxies API requests to the local backend", async () => {

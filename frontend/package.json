@@ -2,8 +2,8 @@
   "name": "accounting-app",
   "private": true,
   "type": "module",
-  "version": "0.1.0",
-  "productName": "Comptoir",
+  "version": "0.2.0",
+  "productName": "Compta",
   "description": "Application locale de tenue de livres.",
   "repository": {
     "type": "git",

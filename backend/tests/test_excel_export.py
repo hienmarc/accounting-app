@@ -1,5 +1,6 @@
 import io
 from datetime import date, datetime, timezone
+from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
@@ -8,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.config import Settings
-from app.excel_export import TEMPLATE
+from app.excel_export import TEMPLATE, fill_raw
 from app.main import create_app
 from app.models import Base
 
@@ -30,10 +31,16 @@ def contents(response):
     assert response.status_code == 200, (
         response.text[:200] if response.status_code != 200 else ""
     )
-    assert response.headers["content-type"] == (
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    )
-    archive = ZipFile(io.BytesIO(response.content))
+    if response.headers["content-type"] == "application/zip":
+        bundle = ZipFile(io.BytesIO(response.content))
+        excel_files = [name for name in bundle.namelist() if name.endswith(".xlsx")]
+        assert len(excel_files) == 1
+        archive = ZipFile(io.BytesIO(bundle.read(excel_files[0])))
+    else:
+        assert response.headers["content-type"] == (
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        archive = ZipFile(io.BytesIO(response.content))
     book = ET.fromstring(archive.read("xl/workbook.xml"))
     rels = {
         r.get("Id"): r.get("Target").lstrip("/")
@@ -58,6 +65,27 @@ def values(sheet):
 
 def formula(sheet, address):
     return sheet.find(f".//x:c[@r='{address}']/x:f", NS).text
+
+
+def replace_member(content, member_name, replace):
+    source = ZipFile(io.BytesIO(content))
+    output = io.BytesIO()
+    with source, ZipFile(output, "w") as archive:
+        for item in source.infolist():
+            payload = source.read(item.filename)
+            if item.filename == member_name:
+                payload = replace(payload)
+            archive.writestr(item, payload)
+    return output.getvalue()
+
+
+def replace_all_members(content, replace):
+    source = ZipFile(io.BytesIO(content))
+    output = io.BytesIO()
+    with source, ZipFile(output, "w") as archive:
+        for item in source.infolist():
+            archive.writestr(item, replace(item.filename, source.read(item.filename)))
+    return output.getvalue()
 
 
 @pytest.fixture
@@ -158,6 +186,9 @@ def seed(engine, *, transactions=4, accounts=2):
             text("CREATE TABLE alembic_version (version_num VARCHAR(32))")
         )
         connection.execute(text("INSERT INTO alembic_version VALUES ('test-revision')"))
+    storage_path = Path(engine.url.database).parent / "documents/recu.pdf"
+    storage_path.parent.mkdir(parents=True, exist_ok=True)
+    storage_path.write_bytes(b"%PDF-1.7\nreceipt\n")
     return data
 
 
@@ -165,10 +196,15 @@ def test_excel_uses_template_and_exports_every_table_without_mutating_db(export_
     client, engine = export_app
     seed(engine)
     response = client.get("/api/export/excel")
+    bundle = ZipFile(io.BytesIO(response.content))
     archive, book, sheets = contents(response)
+    excel_member = next(name for name in bundle.namelist() if name.endswith(".xlsx"))
     assert "attachment;" in response.headers["content-disposition"]
+    assert response.headers["content-disposition"].endswith(".zip\"")
     assert response.headers["cache-control"] == "no-store"
-    assert len(sheets) == 15
+    assert len(sheets) == 16
+    assert bundle.namelist() == [excel_member, "justificatifs/00001_reçu.pdf"]
+    assert bundle.read("justificatifs/00001_reçu.pdf") == b"%PDF-1.7\nreceipt\n"
     for name, table in Base.metadata.tables.items():
         header = sheets[f"D_{name}"].find("x:sheetData/x:row", NS)
         assert [cell_value(c) for c in header] == list(table.columns.keys())
@@ -184,6 +220,23 @@ def test_excel_uses_template_and_exports_every_table_without_mutating_db(export_
     assert raw["M2"] == '["original", null, 0]'
     assert sheets["D_transactions"].findall(".//x:f", NS) == []
     assert values(sheets["D_alembic_version"])["A2"] == "test-revision"
+    assert values(sheets["D_supporting_documents"])["A2"] == "reçu.pdf"
+    assert (
+        values(sheets["D_supporting_documents"])["B2"]
+        == "justificatifs/00001_reçu.pdf"
+    )
+    assert values(sheets["D_supporting_documents"])["C2"] == "t1"
+    journal_document_formula = formula(sheets["Journal"], "M8")
+    assert "HYPERLINK" in journal_document_formula
+    assert "raw_supporting_documents[relative_path]" in journal_document_formula
+    assert 'CELL("filename",A8)' in journal_document_formula
+    assert 'INFO("system")="pcdos"' in journal_document_formula
+    assert '"file:///Volumes/"' in journal_document_formula
+    assert "CHAR(92)" in journal_document_formula
+    assert '"%20"' in journal_document_formula
+    assert "MATCH(B8,raw_supporting_documents[transaction_id],0)" in (
+        journal_document_formula
+    )
     assert values(sheets["Synthèse"])["C5"] == "c1"
     assert values(sheets["Synthèse"])["C6"] == "Toutes les dates"
     assert formula(sheets["Synthèse"], "C14").startswith("IF($J$5,SUM('Mensuel'!")
@@ -205,6 +258,173 @@ def test_excel_uses_template_and_exports_every_table_without_mutating_db(export_
                 assert archive.read(path) == template.read(path)
     with engine.connect() as connection:
         assert connection.scalar(text("SELECT COUNT(*) FROM transactions")) == 4
+
+
+def test_export_bundles_duplicate_document_names_at_unique_relative_paths(export_app):
+    client, engine = export_app
+    seed(engine)
+    with engine.begin() as connection:
+        connection.execute(
+            Base.metadata.tables["documents"].insert(),
+            {
+                "id": "d2",
+                "transaction_id": "t1",
+                "filename": "reçu.pdf",
+                "content_type": "application/pdf",
+                "size": 42,
+                "storage_key": "documents/recu-2.pdf",
+                "created_at": datetime(2026, 12, 16, 13, 0, tzinfo=timezone.utc),
+            },
+        )
+    second_document = Path(engine.url.database).parent / "documents/recu-2.pdf"
+    second_document.write_bytes(b"%PDF-1.7\nsecond receipt\n")
+
+    response = client.get("/api/export/excel")
+    bundle = ZipFile(io.BytesIO(response.content))
+    _, _, sheets = contents(response)
+
+    assert "justificatifs/00001_reçu.pdf" in bundle.namelist()
+    assert "justificatifs/00002_reçu.pdf" in bundle.namelist()
+    manifest = sheets["D_supporting_documents"]
+    assert values(manifest)["B2"] == "justificatifs/00001_reçu.pdf"
+    assert values(manifest)["B3"] == "justificatifs/00002_reçu.pdf"
+
+
+def test_export_reports_missing_selected_document(export_app):
+    client, engine = export_app
+    seed(engine)
+    (Path(engine.url.database).parent / "documents/recu.pdf").unlink()
+
+    response = client.get("/api/export/excel")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Une pièce justificative est absente du stockage."
+
+
+def test_fill_raw_resolves_shared_string_headers():
+    sheet = ET.fromstring(
+        f'<worksheet xmlns="{NS["x"]}"><sheetData><row r="1">'
+        '<c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>'
+    )
+    table = ET.fromstring(
+        f'<table xmlns="{NS["x"]}" ref="A1:A1">'
+        '<autoFilter ref="A1:A1"/></table>'
+    )
+    fill_raw(
+        sheet,
+        table,
+        {"columns": ["name"], "rows": []},
+        "test",
+        ("name",),
+    )
+    assert table.get("ref") == "A1:A2"
+
+
+def test_custom_excel_template_upload_validation_and_export(export_app):
+    client, engine = export_app
+    seed(engine)
+    starter = client.get("/api/export/templates/starter")
+    _, starter_book, starter_sheets = contents(starter)
+    assert set(starter_sheets) == {
+        "D_companies",
+        "D_accounts",
+        "D_imports",
+        "D_transactions",
+        "D_documents",
+        "D_transfer_links",
+        "D_expense_categories",
+        "D_category_rules",
+        "D_alembic_version",
+        "D_supporting_documents",
+    }
+    assert all(
+        sheet.get("state") is None
+        for sheet in starter_book.find("x:sheets", NS)
+    )
+    with ZipFile(io.BytesIO(starter.content)) as archive:
+        assert len(
+            [
+                name
+                for name in archive.namelist()
+                if name.startswith("xl/worksheets/sheet") and name.endswith(".xml")
+            ]
+        ) == len(starter_sheets)
+
+    def rename_data_sheet(xml):
+        workbook = ET.fromstring(xml)
+        next(
+            sheet
+            for sheet in workbook.find("x:sheets", NS)
+            if sheet.get("name") == "D_documents"
+        ).set("name", "D_wrong")
+        return ET.tostring(workbook, encoding="utf-8", xml_declaration=True)
+
+    invalid = replace_member(
+        starter.content, "xl/workbook.xml", rename_data_sheet
+    )
+    rejected = client.post(
+        "/api/export/templates",
+        files={"file": ("invalide.xlsx", invalid, "application/octet-stream")},
+    )
+    assert rejected.status_code == 422
+    assert "D_documents" in rejected.json()["detail"]
+
+    wrong_columns = replace_all_members(
+        starter.content,
+        lambda name, payload: payload.replace(b"description", b"details")
+        if name.endswith(".xml")
+        else payload,
+    )
+    rejected = client.post(
+        "/api/export/templates",
+        files={"file": ("colonnes.xlsx", wrong_columns, "application/octet-stream")},
+    )
+    assert rejected.status_code == 422
+    assert "D_transactions" in rejected.json()["detail"]
+    assert client.get("/api/export/templates").json()["templates"] == []
+
+    uploaded = client.post(
+        "/api/export/templates",
+        files={
+            "file": (
+                "Mon modèle.xlsx",
+                starter.content,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    assert uploaded.status_code == 201
+    template = uploaded.json()
+    assert template["name"] == "Mon modèle.xlsx"
+    library = client.get("/api/export/templates").json()
+    assert [item["id"] for item in library["templates"]] == [template["id"]]
+    assert library["data_sheets"][0] == {
+        "sheet_name": "D_companies",
+        "table_name": "raw_companies",
+        "columns": ["id", "name", "currency", "notes", "archived"],
+    }
+
+    response = client.get(f"/api/export/excel?template_id={template['id']}")
+    _, _, exported_sheets = contents(response)
+    assert set(exported_sheets) == set(starter_sheets)
+    assert values(exported_sheets["D_transactions"])["A2"] == "t0"
+    assert client.get(f"/api/export/templates/{template['id']}/file").status_code == 200
+    assert client.delete(f"/api/export/templates/{template['id']}").status_code == 204
+    assert client.get(f"/api/export/excel?template_id={template['id']}").status_code == 404
+
+    with TEMPLATE.open("rb") as stream:
+        uploaded_full = client.post(
+            "/api/export/templates",
+            files={"file": ("personnalisé.xlsx", stream.read())},
+        )
+    assert uploaded_full.status_code == 201
+    response = client.get(
+        f"/api/export/excel?template_id={uploaded_full.json()['id']}"
+    )
+    _, _, full_sheets = contents(response)
+    assert "Synthèse" in full_sheets
+    assert "D_transactions" in full_sheets
+    assert values(full_sheets["D_transactions"])["A2"] == "t0"
 
 
 def test_export_grows_both_presentations_and_summary_ranges(export_app):
@@ -270,6 +490,7 @@ def test_export_filters_company_accounts_period_and_related_tables(export_app):
     _, _, prior = contents(client.get("/api/export/excel?year=2025&company_id=c1"))
     assert exported_ids(prior["D_transactions"]) == ["t0"]
     assert exported_ids(prior["D_documents"]) == []
+    assert exported_ids(prior["D_supporting_documents"]) == []
     assert exported_ids(prior["D_transfer_links"]) == []
     _, _, archive = contents(
         client.get("/api/export/excel?company_id=c2&account_ids=a1")

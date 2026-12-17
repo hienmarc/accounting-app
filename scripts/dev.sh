@@ -20,5 +20,5 @@ API_PID=$!
 cd "$PROJECT_DIR/frontend"
 ./node_modules/.bin/vite --host 127.0.0.1 --port 3000 --strictPort &
 WEB_PID=$!
-printf '\nComptoir : http://127.0.0.1:3000 · API : http://127.0.0.1:8000/docs\n'
+printf '\nCompta : http://127.0.0.1:3000 · API : http://127.0.0.1:8000/docs\n'
 while kill -0 "$API_PID" 2>/dev/null && kill -0 "$WEB_PID" 2>/dev/null; do sleep 1; done

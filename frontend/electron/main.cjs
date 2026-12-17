@@ -11,7 +11,7 @@ let desktopServer;
 let quitting = false;
 let appUrl;
 
-app.setAppUserModelId("com.squirrel.Comptoir.Comptoir");
+app.setAppUserModelId("com.squirrel.Compta.Compta");
 const ownsSingleInstanceLock = app.requestSingleInstanceLock();
 const isSquirrelEvent =
   process.platform === "win32" &&
@@ -91,10 +91,10 @@ async function startBackend() {
     windowsHide: true,
   });
   backendProcess.stdout.on("data", (chunk) =>
-    console.log(`[Comptoir API] ${chunk.toString().trimEnd()}`),
+    console.log(`[Compta API] ${chunk.toString().trimEnd()}`),
   );
   backendProcess.stderr.on("data", (chunk) =>
-    console.error(`[Comptoir API] ${chunk.toString().trimEnd()}`),
+    console.error(`[Compta API] ${chunk.toString().trimEnd()}`),
   );
 
   const exited = new Promise((_, reject) => {
@@ -158,9 +158,9 @@ async function startApplication() {
 
     await createMainWindow();
   } catch (error) {
-    console.error("Unable to start Comptoir:", error);
+    console.error("Unable to start Compta:", error);
     dialog.showErrorBox(
-      "Impossible de démarrer Comptoir",
+      "Impossible de démarrer Compta",
       error instanceof Error ? error.message : String(error),
     );
     app.quit();

@@ -204,6 +204,7 @@ def commit_import(
                         category=category_names.get(row.line, ""),
                         fingerprint=row.fingerprint,
                         raw_data=row.raw_data,
+                        notes=row.notes,
                     )
                 )
             imported.append(

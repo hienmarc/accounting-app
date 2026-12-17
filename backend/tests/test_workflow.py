@@ -374,6 +374,8 @@ def test_dashboard_date_range_all_months_and_receipts(setup):
         result["expense_cents"],
         result["transaction_count"],
     ) == (2000, 4000, 3)
+    assert len(result["transactions"]) == 3
+    assert {t["kind"] for t in result["transactions"]} == {"income", "expense"}
     assert len(result["expenses"]) == 2
     assert result["missing_documents"] == 2
     expense = next(t for t in result["expenses"] if t["date"] == "2026-01-31")

@@ -46,25 +46,38 @@ test.beforeEach(async ({ page }) => {
     const data =
       path === "/api/export/options"
         ? options
-        : path === "/api/companies"
-          ? options.companies
-          : path === `/api/companies/${company.id}`
-            ? company
-            : path === `/api/accounts/${account.id}`
-              ? account
-              : path === `/api/companies/${company.id}/accounts`
-                ? [account, visa]
-                : path.endsWith("/dashboard")
-                  ? {
-                      income_cents: 0,
-                      expense_cents: 0,
-                      net_cents: 0,
-                      transaction_count: 0,
-                      missing_documents: 0,
-                      accounts: [account, visa],
-                      expenses: [],
-                    }
-                  : [];
+        : path === "/api/export/templates"
+          ? {
+              templates: [
+                {
+                  id: "custom-template",
+                  name: "Mon modèle.xlsx",
+                  created_at: "2026-12-16T12:00:00Z",
+                  size: 1024,
+                },
+              ],
+              data_sheets: [],
+            }
+          : path === "/api/companies"
+            ? options.companies
+            : path === `/api/companies/${company.id}`
+              ? company
+              : path === `/api/accounts/${account.id}`
+                ? account
+                : path === `/api/companies/${company.id}/accounts`
+                  ? [account, visa]
+                  : path.endsWith("/dashboard")
+                    ? {
+                        income_cents: 0,
+                        expense_cents: 0,
+                        net_cents: 0,
+                        transaction_count: 0,
+                        missing_documents: 0,
+                        accounts: [account, visa],
+                        transactions: [],
+                        expenses: [],
+                      }
+                    : [];
     await route.fulfill({ json: data });
   });
 });
@@ -86,10 +99,9 @@ async function mockDownload(page: Page) {
   await page.route("**/api/export/excel?*", async (route) => {
     requests.push(new URL(route.request().url()));
     await route.fulfill({
-      contentType:
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      contentType: "application/zip",
       headers: {
-        "Content-Disposition": 'attachment; filename="Comptoir_export.xlsx"',
+        "Content-Disposition": 'attachment; filename="Compta_export.zip"',
       },
       body: Buffer.from("PK-test-download"),
     });
@@ -119,11 +131,28 @@ test("la popup précède le téléchargement et peut être annulée", async ({
   const reopened = await open(page);
   const download = page.waitForEvent("download");
   await reopened
-    .getByRole("button", { name: "Télécharger Excel", exact: true })
+    .getByRole("button", { name: "Télécharger l’archive ZIP", exact: true })
     .click();
-  expect((await download).suggestedFilename()).toBe("Comptoir_export.xlsx");
+  expect((await download).suggestedFilename()).toBe("Compta_export.zip");
   expect(requests[0].searchParams.toString()).toBe("");
   await expect(reopened).toHaveCount(0);
+});
+
+test("le modèle personnalisé choisi est utilisé pour l’export", async ({
+  page,
+}) => {
+  const requests = await mockDownload(page);
+  await page.goto("/");
+  const dialog = await open(page);
+  await dialog
+    .getByLabel("Modèle Excel", { exact: true })
+    .selectOption("custom-template");
+  const download = page.waitForEvent("download");
+  await dialog
+    .getByRole("button", { name: "Télécharger l’archive ZIP", exact: true })
+    .click();
+  await download;
+  expect(requests[0].searchParams.get("template_id")).toBe("custom-template");
 });
 
 test("période mensuelle et plage appliquée du dashboard préremplies", async ({
@@ -164,7 +193,7 @@ test("période mensuelle et plage appliquée du dashboard préremplies", async (
   );
   const download = page.waitForEvent("download");
   await dialog
-    .getByRole("button", { name: "Télécharger Excel", exact: true })
+    .getByRole("button", { name: "Télécharger l’archive ZIP", exact: true })
     .click();
   await download;
   expect(Object.fromEntries(requests[0].searchParams)).toEqual({
@@ -209,7 +238,7 @@ test("compte courant précoché et paramètres de comptes modifiables", async ({
     .getByRole("checkbox", { name: "Chèques", exact: true })
     .uncheck();
   await dialog
-    .getByRole("button", { name: "Télécharger Excel", exact: true })
+    .getByRole("button", { name: "Télécharger l’archive ZIP", exact: true })
     .click();
   await expect(dialog.getByRole("alert")).toContainText(
     "Sélectionnez au moins un compte",
@@ -218,7 +247,7 @@ test("compte courant précoché et paramètres de comptes modifiables", async ({
   await dialog.getByRole("checkbox", { name: "Visa", exact: true }).check();
   const download = page.waitForEvent("download");
   await dialog
-    .getByRole("button", { name: "Télécharger Excel", exact: true })
+    .getByRole("button", { name: "Télécharger l’archive ZIP", exact: true })
     .click();
   await download;
   expect(requests[0].searchParams.getAll("account_ids")).toEqual([visa.id]);
@@ -230,7 +259,7 @@ test("compte courant précoché et paramètres de comptes modifiables", async ({
   await reopened.getByRole("checkbox", { name: "Visa", exact: true }).check();
   const multiple = page.waitForEvent("download");
   await reopened
-    .getByRole("button", { name: "Télécharger Excel", exact: true })
+    .getByRole("button", { name: "Télécharger l’archive ZIP", exact: true })
     .click();
   await multiple;
   expect(requests[1].searchParams.getAll("account_ids")).toEqual([
@@ -256,7 +285,7 @@ test("changer d’entreprise renouvelle les comptes et permet une année complè
   await dialog.getByLabel("Année", { exact: true }).fill("2025");
   const download = page.waitForEvent("download");
   await dialog
-    .getByRole("button", { name: "Télécharger Excel", exact: true })
+    .getByRole("button", { name: "Télécharger l’archive ZIP", exact: true })
     .click();
   await download;
   expect(Object.fromEntries(requests[0].searchParams)).toEqual({
@@ -283,15 +312,14 @@ test("export en cours et erreur permettent de réessayer sur mobile", async ({
       });
     } else
       await route.fulfill({
-        contentType:
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        contentType: "application/zip",
         body: Buffer.from("PK-test-download"),
       });
   });
   await page.goto("/");
   const dialog = await open(page);
   await dialog
-    .getByRole("button", { name: "Télécharger Excel", exact: true })
+    .getByRole("button", { name: "Télécharger l’archive ZIP", exact: true })
     .click();
   const busy = dialog.getByRole("button", {
     name: "Export en cours…",
@@ -303,7 +331,10 @@ test("export en cours et erreur permettent de réessayer sur mobile", async ({
   release!();
   await expect(dialog.getByRole("alert")).toContainText("texte trop long");
   await expect(
-    dialog.getByRole("button", { name: "Télécharger Excel", exact: true }),
+    dialog.getByRole("button", {
+      name: "Télécharger l’archive ZIP",
+      exact: true,
+    }),
   ).toBeEnabled();
   await page.screenshot({ path: "test-results/excel-export-mobile.png" });
   expect(
@@ -313,7 +344,7 @@ test("export en cours et erreur permettent de réessayer sur mobile", async ({
   ).toBe(true);
   const download = page.waitForEvent("download");
   await dialog
-    .getByRole("button", { name: "Télécharger Excel", exact: true })
+    .getByRole("button", { name: "Télécharger l’archive ZIP", exact: true })
     .click();
   await download;
   await expect(dialog).toHaveCount(0);

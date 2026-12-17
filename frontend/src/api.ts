@@ -52,8 +52,24 @@ export type Dashboard = {
   net_cents: number;
   transaction_count: number;
   missing_documents: number;
+  transactions: Transaction[];
   expenses: Transaction[];
   accounts: Account[];
+};
+export type ExcelTemplate = {
+  id: string;
+  name: string;
+  created_at: string;
+  size: number;
+};
+export type ExcelDataSheet = {
+  sheet_name: string;
+  table_name: string;
+  columns: string[];
+};
+export type ExcelTemplateLibrary = {
+  templates: ExcelTemplate[];
+  data_sheets: ExcelDataSheet[];
 };
 export type Batch = {
   id: string;
@@ -179,10 +195,16 @@ export type ImportTransaction = Pick<
   | "kind"
 > & {
   line: number;
+  source_category?: string;
+  notes?: string;
   possible_duplicate: boolean;
   repeated_in_file: boolean;
   suggested_category_id?: string;
   category_rule?: Pick<CategoryRule, "id" | "operator" | "pattern"> | null;
+};
+export type CsvColumnsPreview = {
+  columns: string[];
+  sample_rows: string[][];
 };
 export type BulkImportGroup = {
   source_identifier: string;

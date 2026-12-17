@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Literal
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,9 +18,26 @@ from .analytics import summarize_charts
 from .categories import CategoryError, category_name, import_categories
 from .category_rules import first_match, suggest_categories
 from .config import Settings
-from .csv_import import ImportError, parse_csv
+from .csv_import import (
+    ImportError,
+    csv_columns,
+    parse_column_mapping,
+    parse_csv,
+    parse_mapped_csv,
+)
 from .database import Database
-from .excel_export import ExcelExportError, ExcelSelectionNotFound, fill_template
+from .excel_export import (
+    ExcelExportError,
+    ExcelSelectionNotFound,
+    ExcelTemplateValidationError,
+    data_only_template,
+    data_sheet_schema,
+    fill_custom_template,
+    fill_template,
+    select_export_data,
+    validate_template,
+)
+from .excel_templates import ExcelTemplateStore
 from .identifiers import identifier_list, source_identifier
 from .models import (
     Account,
@@ -55,6 +73,7 @@ def create_app(settings: Settings | None = None):
     settings = settings or Settings()
     database = Database(settings.database_url)
     storage = LocalStorage(settings.storage_dir)
+    excel_templates = ExcelTemplateStore(storage)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -62,7 +81,7 @@ def create_app(settings: Settings | None = None):
         database.engine.dispose()
 
     app = FastAPI(
-        title="Comptoir — tenue de livres", version="0.1.0", lifespan=lifespan
+        title="Compta — tenue de livres", version="0.2.0", lifespan=lifespan
     )
     app.state.database = database
     app.add_middleware(
@@ -168,6 +187,7 @@ def create_app(settings: Settings | None = None):
         month: str | None = None,
         start_date: date | None = None,
         end_date: date | None = None,
+        template_id: str | None = None,
     ):
         if year is not None:
             if month is not None or start_date is not None or end_date is not None:
@@ -185,23 +205,62 @@ def create_app(settings: Settings | None = None):
                 422, "La date de début doit précéder ou égaler la date de fin."
             )
         try:
-            content = fill_template(
-                export_snapshot(database.engine),
-                company_id=company_id,
-                account_ids=account_ids,
-                start_date=start_date,
-                end_date=end_date,
+            snapshot = export_snapshot(database.engine)
+            selected_snapshot = select_export_data(
+                snapshot,
+                company_id,
+                account_ids,
+                start_date,
+                end_date,
             )
+            if template_id is None:
+                excel_content = fill_template(
+                    snapshot,
+                    company_id=company_id,
+                    account_ids=account_ids,
+                    start_date=start_date,
+                    end_date=end_date,
+                )
+            else:
+                try:
+                    template = excel_templates.get(template_id)
+                except KeyError:
+                    raise HTTPException(404, "Modèle Excel introuvable.") from None
+                excel_content = fill_custom_template(
+                    snapshot,
+                    template["path"].read_bytes(),
+                    company_id=company_id,
+                    account_ids=account_ids,
+                    start_date=start_date,
+                    end_date=end_date,
+                )
         except ExcelSelectionNotFound as error:
             raise HTTPException(404, str(error)) from error
         except ExcelExportError as error:
             raise HTTPException(422, str(error)) from error
+        except ExcelTemplateValidationError as error:
+            raise HTTPException(422, str(error)) from error
+        export_name = f"Compta_export_{date.today().isoformat()}"
+        archive = io.BytesIO()
+        documents = selected_snapshot.get("documents", {}).get("rows", [])
+        manifest = selected_snapshot["supporting_documents"]["rows"]
+        if len(documents) != len(manifest):
+            raise RuntimeError("Les justificatifs et leur manifeste sont incohérents.")
+        with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
+            bundle.writestr(f"{export_name}.xlsx", excel_content)
+            for document, entry in zip(documents, manifest, strict=True):
+                document_path = storage.path(document["storage_key"])
+                if not document_path.is_file():
+                    raise HTTPException(
+                        404, "Une pièce justificative est absente du stockage."
+                    )
+                bundle.write(document_path, entry["relative_path"])
         return Response(
-            content,
-            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            archive.getvalue(),
+            media_type="application/zip",
             headers={
                 "Content-Disposition": (
-                    f'attachment; filename="Comptoir_export_{date.today().isoformat()}.xlsx"'
+                    f'attachment; filename="{export_name}.zip"'
                 ),
                 "Cache-Control": "no-store",
                 "X-Content-Type-Options": "nosniff",
@@ -214,6 +273,69 @@ def create_app(settings: Settings | None = None):
             "companies": [company_data(c) for c in repo.companies()],
             "accounts": [account_data(a) for a in repo.accounts()],
         }
+
+    @app.get("/api/export/templates")
+    def list_excel_templates():
+        return {
+            "templates": [
+                {
+                    key: value
+                    for key, value in template.items()
+                    if key != "path"
+                }
+                for template in excel_templates.list()
+            ],
+            "data_sheets": list(data_sheet_schema()),
+        }
+
+    @app.get("/api/export/templates/starter")
+    def download_excel_template_starter():
+        return Response(
+            data_only_template(),
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": (
+                    'attachment; filename="Compta_modele_de_template.xlsx"'
+                ),
+                "Cache-Control": "no-store",
+            },
+        )
+
+    @app.post("/api/export/templates", status_code=201)
+    async def upload_excel_template(file: UploadFile = File(...)):
+        filename = safe_filename(file.filename or "")
+        if Path(filename).suffix.lower() != ".xlsx":
+            await file.close()
+            raise HTTPException(422, "Choisissez un fichier Excel .xlsx.")
+        content = await upload_bytes(file)
+        try:
+            validate_template(content)
+        except ExcelTemplateValidationError as error:
+            raise HTTPException(422, str(error)) from error
+        template = excel_templates.add(filename, content)
+        return {
+            key: value for key, value in template.items() if key != "path"
+        }
+
+    @app.get("/api/export/templates/{template_id}/file")
+    def download_excel_template(template_id: str):
+        try:
+            template = excel_templates.get(template_id)
+        except KeyError:
+            raise HTTPException(404, "Modèle Excel introuvable.") from None
+        return FileResponse(
+            template["path"],
+            filename=template["name"],
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+
+    @app.delete("/api/export/templates/{template_id}", status_code=204)
+    def delete_excel_template(template_id: str):
+        try:
+            excel_templates.delete(template_id)
+        except KeyError:
+            raise HTTPException(404, "Modèle Excel introuvable.") from None
+        return Response(status_code=204)
 
     @app.get("/api/categories")
     def categories(repo=Depends(repository)):
@@ -409,6 +531,9 @@ def create_app(settings: Settings | None = None):
             "net_cents": income - expenses,
             "charts": summarize_charts(txs, start, end),
             "transaction_count": len(txs),
+            "transactions": [
+                transaction_data(t, counts.get(t.id, 0)) for t in txs
+            ],
             "expenses": [
                 transaction_data(t, counts.get(t.id, 0))
                 for t in txs
@@ -617,6 +742,8 @@ def create_app(settings: Settings | None = None):
         id: str,
         file: UploadFile = File(...),
         kind: Literal["checking", "credit_card"] | None = None,
+        custom_csv: bool = False,
+        column_mapping: str | None = Form(None),
         repo=Depends(repository),
     ):
         account = writable_account(repo, id)
@@ -627,7 +754,15 @@ def create_app(settings: Settings | None = None):
             )
         content = await upload_bytes(file)
         try:
-            rows = parse_csv(content, account.kind)
+            if custom_csv and column_mapping is None:
+                return csv_columns(content)
+            rows = (
+                parse_mapped_csv(
+                    content, account.kind, parse_column_mapping(column_mapping)
+                )
+                if custom_csv and column_mapping is not None
+                else parse_csv(content, account.kind)
+            )
         except ImportError as exc:
             raise HTTPException(422, str(exc)) from exc
         suggestions = suggest_categories(repo, rows)
@@ -660,6 +795,8 @@ def create_app(settings: Settings | None = None):
         id: str,
         file: UploadFile = File(...),
         kind: Literal["checking", "credit_card"] | None = None,
+        custom_csv: bool = False,
+        column_mapping: str | None = Form(None),
         default_category_id: str = Form(""),
         categories: str = Form("{}"),
         allow_uncategorized: bool = False,
@@ -678,10 +815,18 @@ def create_app(settings: Settings | None = None):
         if repo.imported_file(id, file_hash):
             raise HTTPException(409, "Ce fichier a déjà été importé dans ce compte.")
         try:
-            rows = parse_csv(content, account.kind)
+            if custom_csv and column_mapping is None:
+                raise ImportError("Associez les colonnes du CSV avant l’import.")
+            rows = (
+                parse_mapped_csv(
+                    content, account.kind, parse_column_mapping(column_mapping)
+                )
+                if custom_csv
+                else parse_csv(content, account.kind)
+            )
         except ImportError as exc:
             raise HTTPException(422, str(exc)) from exc
-        if account.kind == "checking":
+        if account.kind == "checking" and not custom_csv:
             sources = {r.card_label for r in rows if r.card_label}
             if source_account is not None:
                 if source_account not in sources:
@@ -693,10 +838,14 @@ def create_app(settings: Settings | None = None):
                     "Ce relevé contient plusieurs sous-comptes. Sélectionnez celui à importer.",
                 )
         identifiers = set(identifier_list(account.identifiers, account.kind))
-        if identifiers and any(
-            source_identifier(row.card_label, account.kind) not in identifiers
-            for row in rows
-            if row.card_label
+        if (
+            not custom_csv
+            and identifiers
+            and any(
+                source_identifier(row.card_label, account.kind) not in identifiers
+                for row in rows
+                if row.card_label
+            )
         ):
             raise HTTPException(
                 422,
@@ -743,6 +892,7 @@ def create_app(settings: Settings | None = None):
                         category=category_names.get(r.line, ""),
                         fingerprint=r.fingerprint,
                         raw_data=r.raw_data,
+                        notes=r.notes,
                     )
                 )
             repo.session.commit()

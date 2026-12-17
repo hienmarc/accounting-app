@@ -9,6 +9,8 @@ import {
 } from "@tanstack/react-router";
 import {
   Building2,
+  CircleHelp,
+  FileSpreadsheet,
   LayoutDashboard,
   Layers3,
   Plus,
@@ -30,7 +32,7 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Comptoir · Tenue de livres" },
+      { title: "Compta · Tenue de livres" },
     ],
     links: [{ rel: "stylesheet", href: styleUrl }],
   }),
@@ -80,7 +82,7 @@ function Root() {
                 <span className="brand-icon">
                   <Layers3 size={23} />
                 </span>
-                comptoir<span className="brand-dot">.</span>
+                Compta<span className="brand-dot">.</span>
               </Link>
               <div className="workspace-label">ESPACE DE TRAVAIL</div>
               <Link
@@ -99,6 +101,22 @@ function Root() {
               >
                 <Tags size={18} />
                 Catégories et règles
+              </Link>
+              <Link
+                to="/excel-templates"
+                className="nav-item"
+                activeProps={{ className: "nav-item active" }}
+              >
+                <FileSpreadsheet size={18} />
+                Modèles Excel
+              </Link>
+              <Link
+                to="/help"
+                className="nav-item"
+                activeProps={{ className: "nav-item active" }}
+              >
+                <CircleHelp size={18} />
+                Aide et guide
               </Link>
               <div className="nav-section">
                 <span>ENTREPRISES</span>
@@ -151,7 +169,7 @@ function Root() {
                 <Outlet />
               </main>
               <footer>
-                Comptoir · Les totaux reflètent les transactions importées, hors
+                Compta · Les totaux reflètent les transactions importées, hors
                 transferts.
               </footer>
             </div>

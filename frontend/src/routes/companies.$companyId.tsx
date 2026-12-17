@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import {
+  ArrowLeft,
   ArrowDownLeft,
   ArrowUpRight,
   ChartNoAxesCombined,
@@ -18,6 +19,7 @@ import {
   type Company,
   type Dashboard,
   type Transaction,
+  kindLabel,
 } from "../api";
 import {
   AccountCard,
@@ -26,28 +28,66 @@ import {
   Empty,
   ErrorBox,
   Loading,
+  HelpTip,
   Modal,
 } from "../components/ui";
 import { TransactionDocuments } from "../components/documents";
 import { FinancialCharts } from "../components/financial-charts";
 import { useExportViewDefaults } from "../components/export-view";
+import { useLocalStorageState } from "../hooks/use-local-storage-state";
 export const Route = createFileRoute("/companies/$companyId")({
   component: CompanyPage,
 });
 type PeriodMode = "month" | "range" | "all";
+
+type CompanyFilters = {
+  month: string;
+  mode: PeriodMode;
+  start: string;
+  end: string;
+  range: { start: string; end: string } | null;
+  onlyMissing: boolean;
+};
+
+function isCompanyFilters(value: unknown): value is CompanyFilters {
+  if (!value || typeof value !== "object") return false;
+  const filters = value as Record<string, unknown>;
+  const range = filters.range;
+  return (
+    typeof filters.month === "string" &&
+    /^\d{4}-\d{2}$/.test(filters.month) &&
+    (filters.mode === "month" ||
+      filters.mode === "range" ||
+      filters.mode === "all") &&
+    typeof filters.start === "string" &&
+    typeof filters.end === "string" &&
+    (range === null ||
+      (typeof range === "object" &&
+        range !== null &&
+        typeof (range as Record<string, unknown>).start === "string" &&
+        typeof (range as Record<string, unknown>).end === "string")) &&
+    typeof filters.onlyMissing === "boolean"
+  );
+}
+
 function CompanyPage() {
   const { companyId } = Route.useParams();
-  const [month, setMonth] = useState(currentMonth),
-    [mode, setMode] = useState<PeriodMode>("month");
-  const [start, setStart] = useState(() => `${currentMonth()}-01`),
-    [end, setEnd] = useState(() => new Date().toLocaleDateString("sv-SE"));
-  const [range, setRange] = useState<{ start: string; end: string } | null>(
-      null,
-    ),
-    [rangeError, setRangeError] = useState("");
+  const [filters, setFilters] = useLocalStorageState(
+    `accounting-app:company-filters:${companyId}`,
+    {
+      month: currentMonth(),
+      mode: "month" as PeriodMode,
+      start: `${currentMonth()}-01`,
+      end: new Date().toLocaleDateString("sv-SE"),
+      range: null,
+      onlyMissing: false,
+    },
+    isCompanyFilters,
+  );
+  const { month, mode, start, end, range, onlyMissing } = filters;
+  const [rangeError, setRangeError] = useState("");
   const [modal, setModal] = useState<"company" | "account" | null>(null),
-    [expense, setExpense] = useState<Transaction | null>(null),
-    [onlyMissing, setOnlyMissing] = useState(false);
+    [expense, setExpense] = useState<Transaction | null>(null);
   const query =
     mode === "all"
       ? ""
@@ -91,10 +131,13 @@ function CompanyPage() {
       return;
     }
     setRangeError("");
-    setRange({ start, end });
+    setFilters((current) => ({
+      ...current,
+      range: { start: current.start, end: current.end },
+    }));
   }
   function changeMode(value: PeriodMode) {
-    setMode(value);
+    setFilters((current) => ({ ...current, mode: value }));
     setRangeError("");
     if (value === "range" && !range) {
       const nextStart = `${month}-01`;
@@ -103,9 +146,12 @@ function CompanyPage() {
         Number(month.slice(5, 7)),
         0,
       ).toLocaleDateString("sv-SE");
-      setStart(nextStart);
-      setEnd(nextEnd);
-      setRange({ start: nextStart, end: nextEnd });
+      setFilters((current) => ({
+        ...current,
+        start: nextStart,
+        end: nextEnd,
+        range: { start: nextStart, end: nextEnd },
+      }));
     }
   }
   return (
@@ -115,12 +161,17 @@ function CompanyPage() {
         <span>/</span>
         {c?.name || "Entreprise"}
       </div>
+      <Link to="/" className="back-link page-back">
+        <ArrowLeft size={16} />
+        Retour aux entreprises
+      </Link>
       <div className="page-heading">
         <div>
           <div className="eyebrow">TABLEAU DE BORD</div>
           <h1>
             {c?.name || "Votre entreprise"}
             {c?.archived && <span className="badge neutral">Archivée</span>}
+            <HelpTip text="Les revenus et dépenses du tableau de bord proviennent des transactions importées. Les transferts sont exclus; la différence n’est pas un solde bancaire." />
           </h1>
           <p>
             Les mouvements et justificatifs de votre entreprise sur la période
@@ -161,7 +212,11 @@ function CompanyPage() {
               required
               value={month}
               onChange={(e) => {
-                if (e.target.value) setMonth(e.target.value);
+                if (e.target.value)
+                  setFilters((current) => ({
+                    ...current,
+                    month: e.target.value,
+                  }));
               }}
             />
           </label>
@@ -176,7 +231,12 @@ function CompanyPage() {
                 required
                 value={start}
                 max={end || undefined}
-                onChange={(e) => setStart(e.target.value)}
+                onChange={(e) =>
+                  setFilters((current) => ({
+                    ...current,
+                    start: e.target.value,
+                  }))
+                }
               />
             </label>
             <label>
@@ -187,7 +247,12 @@ function CompanyPage() {
                 required
                 value={end}
                 min={start || undefined}
-                onChange={(e) => setEnd(e.target.value)}
+                onChange={(e) =>
+                  setFilters((current) => ({
+                    ...current,
+                    end: e.target.value,
+                  }))
+                }
               />
             </label>
             <button className="button secondary" type="submit">
@@ -299,6 +364,80 @@ function CompanyPage() {
             <div className="section-heading">
               <div>
                 <h2>
+                  Toutes les transactions{" "}
+                  <span className="count">{d.transactions.length}</span>
+                </h2>
+                <p>Tous les comptes de l’entreprise · {periodLabel}</p>
+              </div>
+            </div>
+            <section className="panel">
+              {d.transactions.length ? (
+                <div className="table-wrap">
+                  <table aria-label="Toutes les transactions de l’entreprise">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Description</th>
+                        <th>Compte</th>
+                        <th>Catégorie</th>
+                        <th>Nature</th>
+                        <th className="number">Montant</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {d.transactions.map((t) => (
+                        <tr key={t.id}>
+                          <td className="nowrap">{dateLabel(t.date)}</td>
+                          <td>
+                            <Link
+                              className="transaction-link"
+                              to="/transactions/$transactionId"
+                              params={{ transactionId: t.id }}
+                            >
+                              {t.description}
+                            </Link>
+                            {t.card_label && (
+                              <small className="block muted">
+                                {t.card_label}
+                              </small>
+                            )}
+                          </td>
+                          <td>
+                            {d.accounts.find((a) => a.id === t.account_id)
+                              ?.name || "Compte"}
+                          </td>
+                          <td>
+                            {t.category || (
+                              <span className="muted">À catégoriser</span>
+                            )}
+                          </td>
+                          <td>
+                            <span className={`badge ${t.kind}`}>
+                              {kindLabel(t.kind)}
+                            </span>
+                          </td>
+                          <td className={`number amount ${t.kind}`}>
+                            {t.kind === "expense"
+                              ? "−"
+                              : t.kind === "income"
+                                ? "+"
+                                : ""}
+                            {money(t.amount_cents, c?.currency)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <Empty title="Aucune transaction sur cette période">
+                  Importez des relevés ou changez la période sélectionnée.
+                </Empty>
+              )}
+            </section>
+            <div className="section-heading">
+              <div>
+                <h2>
                   Dépenses et justificatifs{" "}
                   <span className="count">{expenses.length}</span>
                 </h2>
@@ -310,7 +449,12 @@ function CompanyPage() {
                 <input
                   type="checkbox"
                   checked={onlyMissing}
-                  onChange={(e) => setOnlyMissing(e.target.checked)}
+                  onChange={(e) =>
+                    setFilters((current) => ({
+                      ...current,
+                      onlyMissing: e.target.checked,
+                    }))
+                  }
                 />
                 Sans justificatif uniquement
               </label>

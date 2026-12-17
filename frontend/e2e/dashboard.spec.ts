@@ -17,6 +17,14 @@ test("périodes du dashboard et ajout direct de justificatifs", async ({
     identifiers: "",
     archived: false,
   };
+  const cardAccount = {
+    id: "dashboard-card",
+    company_id: company.id,
+    name: "Carte affaires",
+    kind: "credit_card",
+    identifiers: "1234",
+    archived: false,
+  };
   const documents: Record<string, unknown[]> = {};
   const expenses = ["2025-12-31", "2026-01-01", "2026-01-31", "2026-02-01"].map(
     (date, index) => ({
@@ -35,13 +43,31 @@ test("périodes du dashboard et ajout direct de justificatifs", async ({
       raw_data: "[]",
     }),
   );
+  const otherTransactions = [
+    {
+      ...expenses[1],
+      id: "income-1",
+      account_id: cardAccount.id,
+      description: "Revenu entreprise",
+      amount_cents: 5000,
+      kind: "income",
+    },
+    {
+      ...expenses[2],
+      id: "transfer-1",
+      account_id: cardAccount.id,
+      description: "Paiement carte",
+      kind: "transfer",
+    },
+  ];
+  const allTransactions = [...expenses, ...otherTransactions];
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     let data: unknown = [];
     if (url.pathname === "/api/companies") data = [company];
     if (url.pathname === `/api/companies/${company.id}`) data = company;
     if (url.pathname === `/api/accounts/${account.id}`) data = account;
-    const expense = expenses.find((t) =>
+    const expense = allTransactions.find((t) =>
       url.pathname.startsWith(`/api/transactions/${t.id}`),
     );
     if (expense) {
@@ -63,7 +89,7 @@ test("périodes du dashboard et ajout direct de justificatifs", async ({
         };
     }
     if (url.pathname.endsWith("/dashboard")) {
-      const rows = expenses
+      const rows = allTransactions
         .filter((t) =>
           url.searchParams.has("month")
             ? t.date.startsWith(url.searchParams.get("month")!)
@@ -73,27 +99,44 @@ test("périodes du dashboard et ajout direct de justificatifs", async ({
         )
         .map((t) => ({ ...t, document_count: documents[t.id]?.length || 0 }));
       data = {
-        income_cents: 0,
-        expense_cents: rows.length * 1000,
-        net_cents: -rows.length * 1000,
+        income_cents: rows
+          .filter((t) => t.kind === "income")
+          .reduce((sum, t) => sum + t.amount_cents, 0),
+        expense_cents: rows
+          .filter((t) => t.kind === "expense")
+          .reduce((sum, t) => sum + t.amount_cents, 0),
+        net_cents: 0,
         transaction_count: rows.length,
-        missing_documents: rows.filter((t) => !t.document_count).length,
-        accounts: [account],
-        expenses: rows,
+        missing_documents: rows.filter(
+          (t) => t.kind === "expense" && !t.document_count,
+        ).length,
+        accounts: [account, cardAccount],
+        transactions: rows,
+        expenses: rows.filter((t) => t.kind === "expense"),
       };
     }
     await route.fulfill({ json: data });
   });
   await page.goto(`/companies/${company.id}`);
   await expect(page.locator(".app")).toHaveAttribute("aria-busy", "false");
+  const expenseTable = page.getByRole("table").nth(1);
   await page
     .getByRole("combobox", { name: "Période du tableau de bord", exact: true })
     .selectOption("all");
   await expect(
-    page.getByRole("link", { name: "Achat 0", exact: true }),
+    page.getByRole("link", { name: "Revenu entreprise", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Achat 3", exact: true }),
+    page.getByRole("row").filter({ hasText: "Revenu entreprise" }),
+  ).toContainText("Carte affaires");
+  await expect(
+    page.getByRole("link", { name: "Paiement carte", exact: true }),
+  ).toBeVisible();
+  await expect(
+    expenseTable.getByRole("link", { name: "Achat 0", exact: true }),
+  ).toBeVisible();
+  await expect(
+    expenseTable.getByRole("link", { name: "Achat 3", exact: true }),
   ).toBeVisible();
   await page
     .getByRole("combobox", { name: "Période du tableau de bord", exact: true })
@@ -101,16 +144,30 @@ test("périodes du dashboard et ajout direct de justificatifs", async ({
   await page.getByLabel("Date de début", { exact: true }).fill("2025-12-31");
   await page.getByLabel("Date de fin", { exact: true }).fill("2026-01-31");
   await page.getByRole("button", { name: "Appliquer", exact: true }).click();
-  await expect(
-    page.getByRole("link", { name: "Achat 0", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Achat 2", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Achat 3", exact: true }),
-  ).toHaveCount(0);
   await page.getByLabel("Sans justificatif uniquement").check();
+  await page.reload();
+  await expect(
+    page.getByRole("combobox", {
+      name: "Période du tableau de bord",
+      exact: true,
+    }),
+  ).toHaveValue("range");
+  await expect(page.getByLabel("Date de début", { exact: true })).toHaveValue(
+    "2025-12-31",
+  );
+  await expect(page.getByLabel("Date de fin", { exact: true })).toHaveValue(
+    "2026-01-31",
+  );
+  await expect(page.getByLabel("Sans justificatif uniquement")).toBeChecked();
+  await expect(
+    expenseTable.getByRole("link", { name: "Achat 0", exact: true }),
+  ).toBeVisible();
+  await expect(
+    expenseTable.getByRole("link", { name: "Achat 2", exact: true }),
+  ).toBeVisible();
+  await expect(
+    expenseTable.getByRole("link", { name: "Achat 3", exact: true }),
+  ).toHaveCount(0);
   await page
     .getByRole("button", { name: "Justificatifs de Achat 2", exact: true })
     .click();
@@ -126,10 +183,12 @@ test("périodes du dashboard et ajout direct de justificatifs", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: "Fermer", exact: true }).click();
   await expect(
-    page.getByRole("link", { name: "Achat 2", exact: true }),
+    expenseTable.getByRole("link", { name: "Achat 2", exact: true }),
   ).toHaveCount(0);
   await page.getByLabel("Sans justificatif uniquement").uncheck();
-  await page.getByRole("link", { name: "Achat 2", exact: true }).click();
+  await expenseTable
+    .getByRole("link", { name: "Achat 2", exact: true })
+    .click();
   await expect(
     page.getByRole("link", { name: "recu.pdf", exact: true }),
   ).toBeVisible();

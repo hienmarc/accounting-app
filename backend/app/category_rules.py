@@ -48,11 +48,21 @@ def first_match(description, rules):
 
 def suggest_categories(repo, rows):
     rules = repo.category_rules()
+    categories = {
+        category.name.casefold(): category.id for category in repo.categories()
+    }
     result = {}
     for row in rows:
         rule = first_match(row.description, rules) if row.kind == "expense" else None
+        source_category_id = (
+            categories.get(row.source_category.strip().casefold())
+            if row.kind == "expense"
+            else None
+        )
         result[row.line] = {
-            "suggested_category_id": rule.category_id if rule else "",
+            "suggested_category_id": (
+                rule.category_id if rule else source_category_id or ""
+            ),
             "category_rule": {
                 "id": rule.id,
                 "operator": rule.operator,

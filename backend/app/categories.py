@@ -47,13 +47,14 @@ def import_categories(
     names = {}
     for row in rows:
         if row.kind == "expense":
-            names[row.line] = categories.get(
-                overrides.get(
-                    str(row.line),
-                    suggestions[row.line]["suggested_category_id"]
-                    or default_category_id,
-                ),
-                "",
+            selected = overrides.get(
+                str(row.line),
+                suggestions[row.line]["suggested_category_id"] or default_category_id,
+            )
+            names[row.line] = (
+                categories[selected]
+                if selected
+                else category_name(repo, row.source_category)
             )
     missing = sum(not name for name in names.values())
     if missing and not allow_uncategorized:

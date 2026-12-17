@@ -1,6 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { Plus, Pencil, Trash2, Tags, FlaskConical } from "lucide-react";
+import {
+  ArrowLeft,
+  Plus,
+  Pencil,
+  Trash2,
+  Tags,
+  FlaskConical,
+} from "lucide-react";
 import {
   api,
   json,
@@ -8,7 +15,7 @@ import {
   type ExpenseCategory,
   type CategoryRule,
 } from "../api";
-import { ErrorBox, Loading, Modal } from "../components/ui";
+import { ErrorBox, HelpTip, Loading, Modal } from "../components/ui";
 export const Route = createFileRoute("/categories")({
   component: CategoriesPage,
 });
@@ -199,10 +206,17 @@ function CategoriesPage() {
   return (
     <>
       <div className="breadcrumb">Espace de travail / Catégories</div>
+      <Link to="/" className="back-link page-back">
+        <ArrowLeft size={16} />
+        Retour aux entreprises
+      </Link>
       <div className="page-heading">
         <div>
           <div className="eyebrow">PARAMÈTRES COMMUNS</div>
-          <h1>Catégories et règles</h1>
+          <h1>
+            Catégories et règles
+            <HelpTip text="Les catégories et règles sont communes à toutes les entreprises. Une règle propose une catégorie lors des prochains imports; vous pouvez toujours corriger la proposition." />
+          </h1>
           <p>Une liste commune à tous les comptes de toutes les entreprises.</p>
         </div>
         <button

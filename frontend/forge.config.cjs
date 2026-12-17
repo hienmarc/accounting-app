@@ -13,8 +13,8 @@ const hasAppleNotarization =
 module.exports = {
   packagerConfig: {
     asar: true,
-    appBundleId: "ca.comptoir.app",
-    executableName: "Comptoir",
+    appBundleId: "ca.compta.app",
+    executableName: "Compta",
     extraResource: [
       path.join(__dirname, "dist"),
       path.join(__dirname, "backend-dist", "comptoir-api"),
@@ -36,8 +36,8 @@ module.exports = {
     {
       name: "@electron-forge/maker-squirrel",
       config: {
-        name: "Comptoir",
-        authors: "Comptoir",
+        name: "Compta",
+        authors: "Compta",
         description: "Application locale de tenue de livres.",
       },
     },

@@ -62,6 +62,7 @@ test("catégories, règles, import multi-comptes et sous-navigation", async ({
         net_cents: 0,
         transaction_count: 0,
         missing_documents: 0,
+        transactions: [],
         expenses: [],
         accounts,
       };
