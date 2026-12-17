@@ -2,7 +2,7 @@
   "name": "accounting-app",
   "private": true,
   "type": "module",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "productName": "Compta",
   "description": "Application locale de tenue de livres.",
   "repository": {

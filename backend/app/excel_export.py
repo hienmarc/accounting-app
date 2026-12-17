@@ -22,7 +22,7 @@ REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 NS = {"x": MAIN}
 ET.register_namespace("x", MAIN)
 ET.register_namespace("r", REL)
-TEMPLATE = files("app").joinpath("templates/comptoir_export.xlsx")
+TEMPLATE = files("app").joinpath("templates/compta_export.xlsx")
 TRANSACTIONS = 2000
 ACCOUNTS = 200
 EXCEL_ROWS = 1_048_576

@@ -33,7 +33,7 @@ def main() -> None:
             "--clean",
             "--onedir",
             "--name",
-            "comptoir-api",
+            "compta-api",
             "--distpath",
             str(DESTINATION),
             "--workpath",

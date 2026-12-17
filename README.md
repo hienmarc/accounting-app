@@ -143,7 +143,7 @@ affichent une entreprise à la fois, sélectionnable dans la synthèse, pour
 conserver la séparation des devises. Excel recalcule les présentations à l’ouverture. Un lecteur
 qui n’exécute pas les formules peut afficher des résultats vides.
 
-Le modèle est embarqué dans `backend/app/templates/comptoir_export.xlsx` et
+Le modèle est embarqué dans `backend/app/templates/compta_export.xlsx` et
 inclus dans le paquet Python. Le service n’exige ni Excel installé, ni Node.js,
 ni bibliothèque Excel supplémentaire. L’API est `GET /api/export/excel` avec
 `company_id`, `account_ids` répétés et une période optionnels : `month`, `year`

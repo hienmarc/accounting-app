@@ -36,6 +36,21 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      - name: Build and test packaged application
+        working-directory: frontend
+        shell: pwsh
+        run: |
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build:desktop-backend
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npx electron-forge package
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:ELECTRON_RUN_AS_NODE = '1'
+          & ./out/Compta-win32-x64/Compta.exe --test ./out/Compta-win32-x64/resources/app.asar/electron/desktop-server.test.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item Env:ELECTRON_RUN_AS_NODE
+
       - name: Publish release assets
         working-directory: frontend
         run: npm run desktop:publish

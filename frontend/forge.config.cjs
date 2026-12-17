@@ -15,10 +15,7 @@ module.exports = {
     asar: true,
     appBundleId: "ca.compta.app",
     executableName: "Compta",
-    extraResource: [
-      path.join(__dirname, "dist"),
-      path.join(__dirname, "backend-dist", "comptoir-api"),
-    ],
+    extraResource: [path.join(__dirname, "backend-dist", "compta-api")],
     ...(hasAppleSigning
       ? { osxSign: { identity: process.env.APPLE_SIGNING_IDENTITY } }
       : {}),

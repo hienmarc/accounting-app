@@ -32,8 +32,8 @@ function backendCommand(port, dataDir) {
   if (app.isPackaged) {
     const binary = path.join(
       process.resourcesPath,
-      "comptoir-api",
-      process.platform === "win32" ? "comptoir-api.exe" : "comptoir-api",
+      "compta-api",
+      process.platform === "win32" ? "compta-api.exe" : "compta-api",
     );
     return {
       command: binary,
@@ -146,7 +146,7 @@ async function startApplication() {
     const backendPort = await startBackend();
 
     if (app.isPackaged) {
-      const appUiDir = path.join(process.resourcesPath, "dist");
+      const appUiDir = path.join(app.getAppPath(), "dist");
       desktopServer = createDesktopServer({ appUiDir, backendPort });
       await new Promise((resolve, reject) => {
         desktopServer.once("error", reject);
