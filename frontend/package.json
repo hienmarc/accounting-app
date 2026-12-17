@@ -2,7 +2,7 @@
   "name": "accounting-app",
   "private": true,
   "type": "module",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "productName": "Compta",
   "description": "Application locale de tenue de livres.",
   "repository": {
@@ -21,7 +21,7 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host 127.0.0.1 --port 3000",
     "test:e2e": "playwright test",
-    "test:desktop": "npm run build && node --test electron/desktop-server.test.cjs",
+    "test:desktop": "npm run build && node --test electron/desktop-server.test.cjs electron/squirrel-events.test.cjs",
     "format": "prettier --write src vite.config.ts playwright.config.ts forge.config.cjs electron e2e",
     "format:check": "prettier --check src vite.config.ts playwright.config.ts forge.config.cjs electron e2e"
   },

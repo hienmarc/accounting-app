@@ -5,6 +5,7 @@ const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
 const { createDesktopServer } = require("./desktop-server.cjs");
+const { handleSquirrelEvent } = require("./squirrel-events.cjs");
 
 let backendProcess;
 let desktopServer;
@@ -12,10 +13,13 @@ let quitting = false;
 let appUrl;
 
 app.setAppUserModelId("com.squirrel.Compta.Compta");
-const ownsSingleInstanceLock = app.requestSingleInstanceLock();
-const isSquirrelEvent =
-  process.platform === "win32" &&
-  process.argv.some((argument) => argument.startsWith("--squirrel-"));
+const isSquirrelEvent = handleSquirrelEvent({
+  argv: process.argv,
+  execPath: process.execPath,
+  quit: () => app.quit(),
+});
+const ownsSingleInstanceLock =
+  !isSquirrelEvent && app.requestSingleInstanceLock();
 
 function findFreePort() {
   return new Promise((resolve, reject) => {
@@ -169,7 +173,9 @@ async function startApplication() {
   }
 }
 
-if (!ownsSingleInstanceLock || isSquirrelEvent) {
+if (isSquirrelEvent) {
+  // Squirrel events quit after their shortcut operation completes.
+} else if (!ownsSingleInstanceLock) {
   app.quit();
 } else {
   app.on("second-instance", () => {
