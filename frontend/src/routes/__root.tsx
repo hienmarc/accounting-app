@@ -1,0 +1,164 @@
+import { useEffect, useState } from "react";
+import {
+  createRootRoute,
+  useRouterState,
+  HeadContent,
+  Link,
+  Outlet,
+  Scripts,
+} from "@tanstack/react-router";
+import {
+  Building2,
+  LayoutDashboard,
+  Layers3,
+  Plus,
+  ShieldCheck,
+  Tags,
+} from "lucide-react";
+import {
+  useApi,
+  type Company,
+  type Account,
+  type TransactionDetail,
+} from "../api";
+import { CompanyNavigation } from "../components/company-navigation";
+import { ExcelExport } from "../components/excel-export";
+import { ExportViewProvider } from "../components/export-view";
+import styleUrl from "../styles.css?url";
+export const Route = createRootRoute({
+  head: () => ({
+    meta: [
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { title: "Comptoir · Tenue de livres" },
+    ],
+    links: [{ rel: "stylesheet", href: styleUrl }],
+  }),
+  component: Root,
+  notFoundComponent: () => (
+    <div className="empty">
+      <h1>Page introuvable</h1>
+      <Link to="/">Revenir aux entreprises</Link>
+    </div>
+  ),
+  errorComponent: ({ error }) => (
+    <div className="error">
+      Impossible d’afficher cette page :{" "}
+      {error instanceof Error ? error.message : "Erreur inattendue"}
+    </div>
+  ),
+});
+function Root() {
+  const companies = useApi<Company[]>("/companies");
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  const directCompany = pathname.match(
+    /^\/(?:companies|company-imports)\/([^/]+)/,
+  )?.[1];
+  const directAccount = pathname.match(/^\/(?:accounts|imports)\/([^/]+)/)?.[1];
+  const transactionId = pathname.match(/^\/transactions\/([^/]+)/)?.[1];
+  const transaction = useApi<TransactionDetail>(
+    transactionId ? `/transactions/${transactionId}` : null,
+  );
+  const accountId = directAccount || transaction.data?.account_id;
+  const account = useApi<Account>(accountId ? `/accounts/${accountId}` : null);
+  const selectedCompany = directCompany || account.data?.company_id;
+
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  return (
+    <html lang="fr">
+      <head>
+        <HeadContent />
+      </head>
+      <body>
+        <ExportViewProvider>
+          <div className="app" inert={!hydrated} aria-busy={!hydrated}>
+            <aside className="sidebar">
+              <Link className="brand" to="/">
+                <span className="brand-icon">
+                  <Layers3 size={23} />
+                </span>
+                comptoir<span className="brand-dot">.</span>
+              </Link>
+              <div className="workspace-label">ESPACE DE TRAVAIL</div>
+              <Link
+                to="/"
+                className="nav-item"
+                activeOptions={{ exact: true }}
+                activeProps={{ className: "nav-item active" }}
+              >
+                <LayoutDashboard size={18} />
+                Mes entreprises
+              </Link>
+              <Link
+                to="/categories"
+                className="nav-item"
+                activeProps={{ className: "nav-item active" }}
+              >
+                <Tags size={18} />
+                Catégories et règles
+              </Link>
+              <div className="nav-section">
+                <span>ENTREPRISES</span>
+                <Link to="/" aria-label="Ajouter une entreprise">
+                  <Plus size={16} />
+                </Link>
+              </div>
+              <nav aria-label="Entreprises">
+                {companies.data
+                  ?.filter((c) => !c.archived || c.id === selectedCompany)
+                  .map((c) => (
+                    <CompanyNavigation
+                      key={c.id}
+                      company={c}
+                      selected={c.id === selectedCompany}
+                      activeAccountId={accountId}
+                    />
+                  ))}
+              </nav>
+              <div className="sidebar-bottom">
+                <div className="local-status">
+                  <span />
+                  Stockage local
+                </div>
+                <p>
+                  Votre tenue de livres,
+                  <br />
+                  une entreprise à la fois.
+                </p>
+                <span className="version">MVP · Utilisateur unique</span>
+              </div>
+            </aside>
+            <div className="main-wrap">
+              <header className="topbar">
+                <span>Finances d’entreprise</span>
+                <div className="actions">
+                  <ExcelExport
+                    companyId={selectedCompany}
+                    accountId={accountId}
+                    path={pathname}
+                    transactionMonth={transaction.data?.date.slice(0, 7)}
+                    contextLoading={Boolean(transactionId && !transaction.data)}
+                  />
+                  <span className="local-pill">
+                    <ShieldCheck size={14} /> Espace personnel
+                  </span>
+                </div>
+              </header>
+              <main>
+                <Outlet />
+              </main>
+              <footer>
+                Comptoir · Les totaux reflètent les transactions importées, hors
+                transferts.
+              </footer>
+            </div>
+          </div>
+        </ExportViewProvider>
+        <Scripts />
+      </body>
+    </html>
+  );
+}
