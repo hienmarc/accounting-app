@@ -18,6 +18,44 @@ cd /Users/marcantoinehien/Developer/accounting-app
 
 L’installation crée une base vide. Aucun relevé personnel n’est préchargé. Les fichiers dans `examples/` sont des exemples fictifs.
 
+## Application de bureau
+
+L’application Electron embarque l’interface et une API FastAPI locale. Elle démarre
+les migrations automatiquement et conserve la base ainsi que les justificatifs
+dans le dossier de données utilisateur géré par Electron. Les fichiers restent
+sur l’ordinateur et ne sont pas envoyés au service de mise à jour.
+
+Pour le développement desktop, installer les dépendances Python et Node décrites
+ci-dessus, puis lancer depuis `frontend/` :
+
+```bash
+npm run desktop:dev
+```
+
+Le build local du paquet demande aussi PyInstaller, disponible avec
+`python -m pip install -e 'backend[desktop]'` depuis la racine :
+
+```bash
+cd frontend
+npm run desktop:make
+```
+
+Les commandes de packaging Electron requièrent Node.js 22.x; le script échoue
+explicitement avec une autre version.
+
+Les releases publiques sont publiées par `.github/workflows/desktop-release.yml`
+sur les tags SemVer `v*.*.*` correspondant à la version de `frontend/package.json`
+(par exemple `v0.1.0`). Le workflow construit et publie uniquement l’installeur
+Windows dans GitHub Releases; l’application Windows vérifie ensuite les mises à
+jour automatiquement. Aucun certificat Apple n’est requis par la pipeline. Sans
+certificat de signature Windows, SmartScreen peut afficher un avertissement au
+téléchargement; l’auto-update fonctionne quand même.
+
+Les builds macOS se font localement sur un Mac avec `npm run desktop:make`; ils
+ne sont pas publiés par le workflow et l’auto-update y est désactivé. Sans
+certificat Apple Developer ID et notarisation, macOS peut afficher un
+avertissement Gatekeeper.
+
 ## Parcours
 
 1. Créer une entreprise (nom, devise, notes), puis ses comptes avec leurs identifiants : numéro-souscompte pour les chèques, quatre derniers chiffres pour les cartes.

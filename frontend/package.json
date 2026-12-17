@@ -3,14 +3,27 @@
   "private": true,
   "type": "module",
   "version": "0.1.0",
+  "productName": "Comptoir",
+  "description": "Application locale de tenue de livres.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hienmarc/accounting-app.git"
+  },
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 3000",
+    "desktop:dev": "concurrently -k -s first \"npm run dev\" \"wait-on http://127.0.0.1:3000 && electron electron/main.cjs\"",
+    "check:desktop-node": "node -e \"if (process.versions.node.split('.')[0] !== '22') { console.error('Use Node.js 22 for Electron Forge packaging.'); process.exit(1); }\"",
+    "build:desktop-backend": "python ../scripts/build_backend.py",
+    "desktop:make": "npm run check:desktop-node && npm run build && npm run build:desktop-backend && electron-forge make",
+    "desktop:publish": "npm run check:desktop-node && npm run build && npm run build:desktop-backend && electron-forge publish",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host 127.0.0.1 --port 3000",
     "test:e2e": "playwright test",
-    "format": "prettier --write src vite.config.ts playwright.config.ts e2e",
-    "format:check": "prettier --check src vite.config.ts playwright.config.ts e2e"
+    "test:desktop": "npm run build && node --test electron/desktop-server.test.cjs",
+    "format": "prettier --write src vite.config.ts playwright.config.ts forge.config.cjs electron e2e",
+    "format:check": "prettier --check src vite.config.ts playwright.config.ts forge.config.cjs electron e2e"
   },
   "dependencies": {
     "@tanstack/charts": "1.5.1",
@@ -18,16 +31,25 @@
     "@tanstack/react-start": "1.170.1",
     "lucide-react": "0.468.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "update-electron-app": "^3.3.0"
   },
   "devDependencies": {
+    "@electron-forge/cli": "^7.11.2",
+    "@electron-forge/maker-squirrel": "^7.11.2",
+    "@electron-forge/maker-zip": "^7.11.2",
+    "@electron-forge/publisher-github": "^7.11.2",
+    "@electron/notarize": "^3.1.2",
     "@playwright/test": "1.66.0",
     "@types/node": "22.20.8",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "concurrently": "^10.1.0",
+    "electron": "^40.10.6",
     "prettier": "3.10.3",
     "typescript": "5.9.3",
-    "vite": "8.4.4"
+    "vite": "8.4.4",
+    "wait-on": "^9.5.1"
   }
 }
