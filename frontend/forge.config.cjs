@@ -51,6 +51,8 @@ module.exports = {
       name: "@electron-forge/publisher-github",
       config: {
         repository: { owner: "hienmarc", name: "accounting-app" },
+        draft: false,
+        prerelease: false,
       },
     },
   ],
