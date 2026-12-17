@@ -14,7 +14,7 @@ import {
   type ExcelTemplate,
   type ExcelTemplateLibrary,
 } from "../api";
-import { Empty, ErrorBox, Loading } from "../components/ui";
+import { Empty, ErrorBox, HelpTip, Loading } from "../components/ui";
 
 export const Route = createFileRoute("/excel-templates")({
   component: ExcelTemplatesPage,
@@ -130,7 +130,10 @@ function ExcelTemplatesPage() {
       <div className="page-heading">
         <div>
           <div className="eyebrow">PERSONNALISATION DES EXPORTS</div>
-          <h1>Modèles Excel</h1>
+          <h1>
+            Modèles Excel
+            <HelpTip text="Téléchargez le modèle de départ, puis créez votre classeur en conservant tous les onglets D_*, les tableaux raw_* et leurs colonnes dans l’ordre indiqué ci-dessous. Vous pouvez ajouter vos propres onglets, formules et graphiques. Ajoutez ensuite le fichier .xlsx ici : il sera vérifié et conservé sur cet ordinateur. Vous pourrez le choisir lors d’un export Excel; l’export contient le classeur et, au besoin, les justificatifs dans un ZIP." />
+          </h1>
           <p>
             Ajoutez vos classeurs et choisissez un modèle au moment de chaque
             export.

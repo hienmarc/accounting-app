@@ -45,6 +45,13 @@ test("copie le prompt et ajoute plusieurs modèles", async ({ page }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/excel-templates");
   await expect(page.locator(".app")).toHaveAttribute("aria-busy", "false");
+  await page.getByRole("button", { name: "Afficher l’aide" }).click();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Téléchargez le modèle de départ",
+  );
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Vous pourrez le choisir lors d’un export Excel",
+  );
   await expect(
     page.getByRole("cell", { name: "D_transactions", exact: true }),
   ).toBeVisible();
