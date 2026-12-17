@@ -7,7 +7,6 @@ test("graphiques TanStack, filtres, infobulles et affichage mobile", async ({
     name: "Atelier des graphiques",
     currency: "CAD",
     notes: "",
-    archived: false,
   };
   const account = {
     id: "chart-account",
@@ -15,7 +14,6 @@ test("graphiques TanStack, filtres, infobulles et affichage mobile", async ({
     name: "Chèques",
     kind: "checking",
     identifiers: "",
-    archived: false,
   };
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

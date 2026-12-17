@@ -651,9 +651,7 @@ def fill_template(
     )
     companies = snapshot.get("companies", {}).get("rows", [])
     if company_id is None and companies:
-        company_id = min(companies, key=lambda c: (c["archived"], c["name"], c["id"]))[
-            "id"
-        ]
+        company_id = min(companies, key=lambda c: (c["name"], c["id"]))["id"]
     txs = snapshot.get("transactions", {}).get("rows", [])
     accounts = snapshot.get("accounts", {}).get("rows", [])
     dates = [date.fromisoformat(str(t["date"])[:10]) for t in txs]

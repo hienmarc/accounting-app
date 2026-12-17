@@ -7,7 +7,6 @@ test("périodes du dashboard et ajout direct de justificatifs", async ({
     name: "Entreprise fictive",
     currency: "CAD",
     notes: "",
-    archived: false,
   };
   const account = {
     id: "dashboard-account",
@@ -15,7 +14,6 @@ test("périodes du dashboard et ajout direct de justificatifs", async ({
     name: "Chèques",
     kind: "checking",
     identifiers: "",
-    archived: false,
   };
   const cardAccount = {
     id: "dashboard-card",
@@ -23,7 +21,6 @@ test("périodes du dashboard et ajout direct de justificatifs", async ({
     name: "Carte affaires",
     kind: "credit_card",
     identifiers: "1234",
-    archived: false,
   };
   const documents: Record<string, unknown[]> = {};
   const expenses = ["2025-12-31", "2026-01-01", "2026-01-31", "2026-02-01"].map(

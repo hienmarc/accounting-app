@@ -147,7 +147,7 @@ function ExcelTemplatesPage() {
           </a>
           <button
             type="button"
-            className="button secondary"
+            className={`button secondary${library.data && !library.error ? " copy-prompt-button" : ""}`}
             disabled={!library.data || Boolean(library.error)}
             onClick={copyPrompt}
           >

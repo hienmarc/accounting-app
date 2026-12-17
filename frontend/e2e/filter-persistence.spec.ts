@@ -1,15 +1,5 @@
 import { test, expect } from "@playwright/test";
 
-test("les filtres de la page des entreprises persistent au rechargement", async ({
-  page,
-}) => {
-  await page.route("**/api/companies", (route) => route.fulfill({ json: [] }));
-  await page.goto("/");
-  await page.getByLabel("Afficher les archives").check();
-  await page.reload();
-  await expect(page.getByLabel("Afficher les archives")).toBeChecked();
-});
-
 test("les filtres d’un compte sont restaurés après navigation", async ({
   page,
 }) => {
@@ -19,14 +9,12 @@ test("les filtres d’un compte sont restaurés après navigation", async ({
     name: "Compte de test",
     kind: "checking",
     identifiers: "",
-    archived: false,
   };
   const company = {
     id: account.company_id,
     name: "Entreprise de test",
     currency: "CAD",
     notes: "",
-    archived: false,
   };
   await page.route("**/api/**", async (route) => {
     const { pathname } = new URL(route.request().url());

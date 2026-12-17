@@ -56,7 +56,6 @@ def plan_import(repo, company_id, kind, content, account_mappings=None):
         if account_id and (
             account_id not in destinations
             or destinations[account_id].kind != kind
-            or destinations[account_id].archived
         ):
             raise ImportProblem(
                 "Choisissez un compte actif du même type dans cette entreprise."
@@ -79,8 +78,6 @@ def plan_import(repo, company_id, kind, content, account_mappings=None):
             if not matches
             else "ambiguous"
             if len(matches) > 1
-            else "archived"
-            if account.archived
             else "already_imported"
             if repo.imported_file(account.id, file_hash)
             else "ready"

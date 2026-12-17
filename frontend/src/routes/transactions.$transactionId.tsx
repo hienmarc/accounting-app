@@ -33,7 +33,6 @@ function TransactionPage() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [saved, setSaved] = useState(false);
-  const locked = account.data?.archived || company.data?.archived;
   useEffect(() => {
     if (t) {
       setKind(t.kind);
@@ -110,7 +109,6 @@ function TransactionPage() {
                   <label>
                     Nature
                     <select
-                      disabled={locked}
                       value={kind}
                       onChange={(e) => {
                         setKind(e.target.value);
@@ -128,7 +126,6 @@ function TransactionPage() {
                     Catégorie
                     <select
                       aria-label="Catégorie"
-                      disabled={locked}
                       value={category}
                       onChange={(e) => {
                         setCategory(e.target.value);
@@ -149,7 +146,6 @@ function TransactionPage() {
                   <label>
                     Notes
                     <textarea
-                      disabled={locked}
                       maxLength={5000}
                       value={notes}
                       rows={4}
@@ -160,7 +156,7 @@ function TransactionPage() {
                       placeholder="Contexte, référence, suivi…"
                     />
                   </label>
-                  <button className="button" disabled={busy || locked}>
+                  <button className="button" disabled={busy}>
                     {busy ? "Enregistrement…" : "Enregistrer les modifications"}
                   </button>
                   {saved && (
@@ -178,17 +174,12 @@ function TransactionPage() {
                   <pre>{JSON.stringify(JSON.parse(t.raw_data), null, 2)}</pre>
                 </details>
               </section>
-              <DocumentsPanel
-                transaction={t}
-                locked={Boolean(locked)}
-                onChanged={transaction.reload}
-              />
+              <DocumentsPanel transaction={t} onChanged={transaction.reload} />
             </div>
             {t.kind === "transfer" && (
               <TransferPanel
                 transactionId={t.id}
                 currency={company.data?.currency || "CAD"}
-                locked={Boolean(locked)}
                 onChanged={transaction.reload}
               />
             )}

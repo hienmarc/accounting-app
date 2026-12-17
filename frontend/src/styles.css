@@ -171,15 +171,6 @@ p {
   border-radius: 50%;
   background: #62a381;
 }
-.sidebar-bottom p {
-  font-size: 12px;
-  color: #7f8a83;
-  margin: 12px 0 23px;
-}
-.version {
-  font-size: 10px;
-  color: #a0a9a3;
-}
 .main-wrap {
   margin-left: 238px;
   min-width: 0;
@@ -195,16 +186,6 @@ p {
   padding: 0 42px;
   font-size: 12px;
   color: #7c8781;
-}
-.local-pill {
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 11px;
-  font-size: 10px;
-  color: #69796e;
 }
 .export-date-range {
   display: grid;
@@ -393,6 +374,14 @@ footer {
   align-items: center;
   margin-bottom: 26px;
 }
+.company-card-actions {
+  display: flex;
+  gap: 5px;
+}
+.danger-icon:hover {
+  color: #ad5148;
+  background: #fff3f0;
+}
 .company-symbol {
   width: 46px;
   height: 46px;
@@ -401,6 +390,34 @@ footer {
   color: #548064;
   display: grid;
   place-items: center;
+}
+.company-icon-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 8px;
+}
+.company-icon-option {
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+.company-icon-option:hover:not(.selected) {
+  border-color: #b6c5ba;
+  background: #f5f8f6;
+  color: var(--green);
+}
+.company-icon-option.selected {
+  border-color: var(--green);
+  background: #edf5ef;
+  color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.company-icon-option:focus-visible {
+  outline: 2px solid var(--green);
 }
 .icon-button {
   border: 0;
@@ -1041,6 +1058,27 @@ textarea {
   gap: 10px;
   margin-top: 9px;
 }
+.company-delete-warning {
+  padding: 14px;
+  border: 1px solid #f0dad4;
+  border-radius: 7px;
+  background: #fff8f6;
+  color: #8d4038;
+  font-size: 12px;
+}
+.company-delete-warning p {
+  margin-top: 8px;
+  line-height: 1.55;
+}
+.company-delete-hold {
+  min-height: 17px;
+  color: #8d4038;
+  font-size: 11px;
+}
+.company-delete-button {
+  touch-action: none;
+  user-select: none;
+}
 .batch {
   display: flex;
   align-items: center;
@@ -1406,10 +1444,6 @@ textarea {
   }
   .topbar {
     padding: 0 15px;
-  }
-  .local-pill {
-    font-size: 0;
-    gap: 0;
   }
   .company-grid,
   .stats-grid {
@@ -1968,4 +2002,26 @@ tbody tr:hover {
   min-width: 340px;
   line-height: 1.7;
   overflow-wrap: anywhere;
+}
+.copy-prompt-button {
+  animation: copy-prompt-nudge 1.2s ease-in-out 0.7s 2;
+}
+@keyframes copy-prompt-nudge {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  20%,
+  60% {
+    transform: translateY(-3px);
+  }
+  40%,
+  80% {
+    transform: translateY(1px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .copy-prompt-button {
+    animation: none;
+  }
 }

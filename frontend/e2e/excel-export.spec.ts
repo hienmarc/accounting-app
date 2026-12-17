@@ -5,13 +5,11 @@ const company = {
   name: "Entreprise export",
   currency: "CAD",
   notes: "",
-  archived: false,
 };
 const other = {
   ...company,
   id: "other-company",
   name: "Autre entreprise",
-  archived: true,
 };
 const account = {
   id: "excel-account",
@@ -19,7 +17,6 @@ const account = {
   name: "Chèques",
   kind: "checking",
   identifiers: "001-EOP",
-  archived: false,
 };
 const visa = {
   ...account,
@@ -27,16 +24,15 @@ const visa = {
   name: "Visa",
   kind: "credit_card",
 };
-const archived = {
+const otherAccount = {
   ...account,
-  id: "archived-account",
-  name: "Archive",
+  id: "other-account",
+  name: "Compte de l’autre entreprise",
   company_id: other.id,
-  archived: true,
 };
 const options = {
   companies: [company, other],
-  accounts: [account, visa, archived],
+  accounts: [account, visa, otherAccount],
 };
 
 test.beforeEach(async ({ page }) => {
@@ -279,7 +275,10 @@ test("changer d’entreprise renouvelle les comptes et permet une année complè
     dialog.getByRole("checkbox", { name: "Chèques", exact: true }),
   ).toHaveCount(0);
   await expect(
-    dialog.getByRole("checkbox", { name: "Archive (archivé)", exact: true }),
+    dialog.getByRole("checkbox", {
+      name: "Compte de l’autre entreprise",
+      exact: true,
+    }),
   ).toBeChecked();
   await dialog.getByLabel("Période", { exact: true }).selectOption("year");
   await dialog.getByLabel("Année", { exact: true }).fill("2025");

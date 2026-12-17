@@ -3,11 +3,12 @@ import io
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import update
 
 from app.config import Settings
 from app.csv_import import ImportError, parse_csv
 from app.main import create_app
-from app.models import Base
+from app.models import Account, Base, Company
 
 
 @pytest.fixture
@@ -87,6 +88,38 @@ def test_import_preview_dashboard_duplicate_and_company_isolation(setup):
     )
 
 
+def test_company_icon_can_be_selected_and_updated(setup):
+    client, company, _, _ = setup
+    assert company["icon"] == "building"
+
+    created = client.post(
+        "/api/companies", json={"name": "Boutique Test", "icon": "factory"}
+    )
+    assert created.status_code == 201
+    assert created.json()["icon"] == "factory"
+
+    updated = client.put(
+        f"/api/companies/{company['id']}",
+        json={"name": company["name"], "icon": "store"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["icon"] == "store"
+    assert client.get(f"/api/companies/{company['id']}").json()["icon"] == "store"
+
+    renamed = client.put(
+        f"/api/companies/{company['id']}", json={"name": "Atelier renommé"}
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["icon"] == "store"
+    assert (
+        client.put(
+            f"/api/companies/{company['id']}",
+            json={"name": "Atelier", "icon": "unknown"},
+        ).status_code
+        == 422
+    )
+
+
 def test_documents_multiple_path_rename_persistence_and_undo(setup):
     c, company, account, settings = setup
     batch = upload(c, account).json()
@@ -134,6 +167,36 @@ def test_documents_multiple_path_rename_persistence_and_undo(setup):
     assert c.delete(f"/api/imports/{batch['id']}").status_code == 204
     assert c.get(f"/api/accounts/{account['id']}/transactions").json() == []
     assert upload(c, account).status_code == 201
+
+
+def test_delete_company_removes_related_records_and_files(setup):
+    c, company, account, settings = setup
+    upload(c, account)
+    transaction = c.get(f"/api/accounts/{account['id']}/transactions").json()[0]
+    document = c.post(
+        f"/api/transactions/{transaction['id']}/documents",
+        files={
+            "file": (
+                "recu.pdf",
+                b"%PDF-1.4\n% test receipt\n%%EOF",
+                "application/pdf",
+            )
+        },
+    )
+    assert document.status_code == 201
+
+    other_company = c.post(
+        "/api/companies", json={"name": "Entreprise conservée"}
+    ).json()
+    response = c.delete(f"/api/companies/{company['id']}")
+
+    assert response.status_code == 204
+    assert c.get("/api/companies").json() == [other_company]
+    assert c.get(f"/api/companies/{company['id']}").status_code == 404
+    assert c.get(f"/api/accounts/{account['id']}").status_code == 404
+    assert not list((settings.storage_dir / "statements").rglob("*.csv"))
+    assert not list((settings.storage_dir / "documents").rglob("*.pdf"))
+    assert c.delete(f"/api/companies/{company['id']}").status_code == 404
 
 
 def test_checking_csv_and_atomic_rejection(setup):
@@ -189,7 +252,7 @@ def test_duplicate_candidates_preserved_only_after_confirmation(setup):
     assert len(c.get(f"/api/accounts/{a['id']}/transactions").json()) == 6
 
 
-def test_category_export_and_archive(setup):
+def test_category_export_and_legacy_archive_flags_are_ignored(setup):
     c, company, a, _ = setup
     upload(c, a)
     t = c.get(f"/api/accounts/{a['id']}/transactions").json()[0]
@@ -208,16 +271,20 @@ def test_category_export_and_archive(setup):
     assert exported.status_code == 200
     assert "Télécom" in exported.text
     assert "'=HYPERLINK" in exported.text
-    assert (
-        c.put(
-            f"/api/accounts/{a['id']}",
-            json={"name": a["name"], "kind": a["kind"], "archived": True},
-        ).status_code
-        == 200
+    with c.app.state.database.engine.begin() as connection:
+        connection.execute(
+            update(Company).where(Company.id == company["id"]).values(archived=True)
+        )
+        connection.execute(
+            update(Account).where(Account.id == a["id"]).values(archived=True)
+        )
+    assert "archived" not in c.get(f"/api/companies/{company['id']}").json()
+    assert "archived" not in c.get(f"/api/accounts/{a['id']}").json()
+    preview = c.post(
+        f"/api/accounts/{a['id']}/imports/preview",
+        files={"file": ("releve.csv", card_csv())},
     )
-    assert (
-        upload(c, a, b"date,description,montant\n2025-12-03,Test,10").status_code == 409
-    )
+    assert preview.status_code == 200
     assert len(c.get(f"/api/accounts/{a['id']}/transactions").json()) == 3
 
 

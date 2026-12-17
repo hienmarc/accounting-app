@@ -80,7 +80,9 @@ function backendIsReady(port) {
 }
 
 async function startBackend() {
-  const port = app.isPackaged ? await findFreePort() : 8000;
+  const port = app.isPackaged
+    ? await findFreePort()
+    : Number(process.env.COMPTA_API_PORT || 18765);
   const dataDir = path.join(app.getPath("userData"), "data");
   const executable = backendCommand(port, dataDir);
 

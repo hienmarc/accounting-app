@@ -35,7 +35,7 @@ class TransferService:
             if candidate.amount_cents != transaction.amount_cents:
                 continue
             target = self.repo.get(Account, candidate.account_id)
-            if target.archived or direction(candidate, target) == side:
+            if direction(candidate, target) == side:
                 continue
             if self.repo.transfer_link(candidate.id):
                 continue

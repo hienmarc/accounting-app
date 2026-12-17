@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { ArrowUpRight, Building2, Plus, Pencil } from "lucide-react";
-import { type Company, useApi } from "../api";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpRight, Plus, Pencil, Trash2 } from "lucide-react";
+import { api, type Company, useApi } from "../api";
 import {
   CompanyForm,
   Empty,
@@ -10,21 +10,13 @@ import {
   Loading,
   Modal,
 } from "../components/ui";
-import { useLocalStorageState } from "../hooks/use-local-storage-state";
-
-function isShowArchived(value: unknown): value is boolean {
-  return typeof value === "boolean";
-}
+import { companyIcons, defaultCompanyIcon } from "../components/company-icons";
 
 export const Route = createFileRoute("/")({ component: Home });
 function Home() {
   const { data, error, reload } = useApi<Company[]>("/companies");
   const [editing, setEditing] = useState<Company | "new" | null>(null);
-  const [showArchived, setShowArchived] = useLocalStorageState(
-    "accounting-app:home-filters",
-    false,
-    isShowArchived,
-  );
+  const [deleting, setDeleting] = useState<Company | null>(null);
   return (
     <>
       <div className="breadcrumb">Espace de travail</div>
@@ -44,53 +36,50 @@ function Home() {
       <ErrorBox message={error} />
       <div className="section-heading">
         <h2>
-          Vos entreprises{" "}
-          <span className="count">
-            {data?.filter((c) => !c.archived).length || 0}
-          </span>
+          Vos entreprises <span className="count">{data?.length || 0}</span>
         </h2>
-        <label className="check muted">
-          <input
-            type="checkbox"
-            checked={showArchived}
-            onChange={(e) => setShowArchived(e.target.checked)}
-          />{" "}
-          Afficher les archives
-        </label>
       </div>
       {!data && !error ? (
         <Loading />
-      ) : data?.filter((c) => showArchived || !c.archived).length ? (
+      ) : data?.length ? (
         <div className="company-grid">
-          {data
-            .filter((c) => showArchived || !c.archived)
-            .map((c) => (
+          {data.map((c) => {
+            const Icon =
+              companyIcons[c.icon] || companyIcons[defaultCompanyIcon];
+            return (
               <article className="company-card" key={c.id}>
                 <div className="company-card-top">
                   <div className="company-symbol">
-                    <Building2 size={24} />
+                    <Icon size={24} />
                   </div>
-                  <button
-                    className="icon-button"
-                    aria-label={`Modifier ${c.name}`}
-                    onClick={() => setEditing(c)}
-                  >
-                    <Pencil size={16} />
-                  </button>
+                  <div className="company-card-actions">
+                    <button
+                      className="icon-button"
+                      aria-label={`Modifier ${c.name}`}
+                      onClick={() => setEditing(c)}
+                    >
+                      <Pencil size={16} />
+                    </button>
+                    <button
+                      className="icon-button danger-icon"
+                      aria-label={`Supprimer ${c.name}`}
+                      onClick={() => setDeleting(c)}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
                 <h2>{c.name}</h2>
                 <p>{c.notes || "Comptes, transactions et justificatifs"}</p>
                 <div className="company-card-bottom">
-                  <span className="badge neutral">
-                    {c.currency}
-                    {c.archived ? " · Archivée" : ""}
-                  </span>
+                  <span className="badge neutral">{c.currency}</span>
                   <Link to="/companies/$companyId" params={{ companyId: c.id }}>
                     Ouvrir l’entreprise <ArrowUpRight size={16} />
                   </Link>
                 </div>
               </article>
-            ))}
+            );
+          })}
           <button
             className="new-company-card"
             onClick={() => setEditing("new")}
@@ -107,16 +96,6 @@ function Home() {
           </Empty>
         )
       )}
-      <div className="info-panel">
-        <div className="info-mark">01 — 03</div>
-        <div>
-          <h3>Une tenue de livres bien organisée</h3>
-          <p>
-            Créez votre entreprise, importez vos relevés et associez vos reçus
-            aux transactions. Tout reste regroupé au bon endroit.
-          </p>
-        </div>
-      </div>
       {editing && (
         <Modal
           title={
@@ -134,6 +113,146 @@ function Home() {
           />
         </Modal>
       )}
+      {deleting && (
+        <CompanyDeleteDialog
+          company={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            setDeleting(null);
+            reload();
+          }}
+        />
+      )}
     </>
+  );
+}
+
+function CompanyDeleteDialog({
+  company,
+  onClose,
+  onDeleted,
+}: {
+  company: Company;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
+  const [confirmation, setConfirmation] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [secondsRemaining, setSecondsRemaining] = useState(5);
+  const [holding, setHolding] = useState(false);
+  const holdTimeout = useRef<number | null>(null);
+  const countdownInterval = useRef<number | null>(null);
+  const holdStartedAt = useRef(0);
+
+  function clearHold() {
+    if (holdTimeout.current !== null) window.clearTimeout(holdTimeout.current);
+    if (countdownInterval.current !== null)
+      window.clearInterval(countdownInterval.current);
+    holdTimeout.current = null;
+    countdownInterval.current = null;
+    setHolding(false);
+    setSecondsRemaining(5);
+  }
+
+  useEffect(
+    () => () => {
+      if (holdTimeout.current !== null)
+        window.clearTimeout(holdTimeout.current);
+      if (countdownInterval.current !== null)
+        window.clearInterval(countdownInterval.current);
+    },
+    [],
+  );
+
+  async function removeCompany() {
+    clearHold();
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/companies/${company.id}`, { method: "DELETE" });
+      onDeleted();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startHold() {
+    if (confirmation !== "supprimer" || busy || holdTimeout.current !== null)
+      return;
+    holdStartedAt.current = Date.now();
+    setHolding(true);
+    holdTimeout.current = window.setTimeout(() => {
+      holdTimeout.current = null;
+      void removeCompany();
+    }, 5000);
+    countdownInterval.current = window.setInterval(() => {
+      setSecondsRemaining(
+        Math.max(
+          1,
+          Math.ceil((5000 - (Date.now() - holdStartedAt.current)) / 1000),
+        ),
+      );
+    }, 1000);
+  }
+
+  return (
+    <Modal title="Supprimer l’entreprise" onClose={onClose}>
+      <div className="form">
+        <div className="company-delete-warning">
+          <strong>Suppression définitive de « {company.name} »</strong>
+          <p>
+            Tous ses comptes, relevés, transactions, justificatifs et liens de
+            transfert seront supprimés. Cette action est irréversible.
+          </p>
+        </div>
+        <label>
+          Pour confirmer, écrivez exactement « supprimer ».
+          <input
+            autoFocus
+            value={confirmation}
+            onChange={(event) => setConfirmation(event.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </label>
+        <div className="company-delete-hold" aria-live="polite">
+          {holding
+            ? `Maintenez le bouton enfoncé encore ${secondsRemaining} s…`
+            : "Maintenez ensuite le bouton « Supprimer » enfoncé pendant 5 secondes."}
+        </div>
+        <ErrorBox message={error} />
+        <div className="form-actions">
+          <button
+            type="button"
+            className="button secondary"
+            disabled={busy}
+            onClick={onClose}
+          >
+            Annuler
+          </button>
+          <button
+            type="button"
+            className="button danger company-delete-button"
+            disabled={confirmation !== "supprimer" || busy}
+            onPointerDown={startHold}
+            onPointerUp={clearHold}
+            onPointerLeave={clearHold}
+            onPointerCancel={clearHold}
+            onKeyDown={(event) => {
+              if (event.key === " " || event.key === "Enter") startHold();
+            }}
+            onKeyUp={(event) => {
+              if (event.key === " " || event.key === "Enter") clearHold();
+            }}
+            onBlur={clearHold}
+          >
+            {busy ? "Suppression…" : "Supprimer"}
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }

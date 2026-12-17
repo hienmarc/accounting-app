@@ -7,7 +7,6 @@ test("menu unique et import carte simple limité aux comptes de crédit", async 
     name: "Entreprise fictive",
     currency: "CAD",
     notes: "",
-    archived: false,
   };
   const card = {
     id: "demo-card",
@@ -15,7 +14,6 @@ test("menu unique et import carte simple limité aux comptes de crédit", async 
     name: "Visa affaires",
     kind: "credit_card",
     identifiers: "1234",
-    archived: false,
   };
   const checking = {
     ...card,

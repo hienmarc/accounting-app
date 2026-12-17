@@ -202,7 +202,6 @@ export function ExportDialog({
                 {data.companies.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
-                    {c.archived ? " (archivée)" : ""}
                   </option>
                 ))}
               </select>
@@ -297,7 +296,6 @@ export function ExportDialog({
                         />
                         <span>
                           {a.name}
-                          {a.archived ? " (archivé)" : ""}
                           {!companyId &&
                             ` — ${data.companies.find((c) => c.id === a.company_id)?.name || ""}`}
                         </span>

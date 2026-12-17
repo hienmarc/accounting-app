@@ -9,7 +9,20 @@ class CompanyInput(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     currency: Literal["CAD", "USD", "EUR"] = "CAD"
     notes: str = Field(default="", max_length=5000)
-    archived: bool = False
+    icon: Literal[
+        "building",
+        "briefcase",
+        "store",
+        "factory",
+        "home",
+        "car",
+        "heart",
+        "leaf",
+        "coffee",
+        "laptop",
+        "shopping-bag",
+        "landmark",
+    ] = "building"
 
     @field_validator("name")
     @classmethod
@@ -23,7 +36,6 @@ class AccountInput(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     kind: Literal["checking", "credit_card"]
     identifiers: str = Field(default="", max_length=1000)
-    archived: bool = False
 
     @field_validator("name")
     @classmethod

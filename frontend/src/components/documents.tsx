@@ -12,11 +12,9 @@ import { ErrorBox, Loading } from "./ui";
 
 export function TransactionDocuments({
   transactionId,
-  locked,
   onChanged,
 }: {
   transactionId: string;
-  locked: boolean;
   onChanged: () => void;
 }) {
   const transaction = useApi<TransactionDetail>(
@@ -27,7 +25,6 @@ export function TransactionDocuments({
   return (
     <DocumentsPanel
       transaction={transaction.data}
-      locked={locked}
       onChanged={() => {
         transaction.reload();
         onChanged();
@@ -38,11 +35,9 @@ export function TransactionDocuments({
 
 export function DocumentsPanel({
   transaction,
-  locked,
   onChanged,
 }: {
   transaction: TransactionDetail;
-  locked: boolean;
   onChanged: () => void;
 }) {
   const [busy, setBusy] = useState(false),
@@ -101,7 +96,7 @@ export function DocumentsPanel({
         Associez les reçus et factures à cette transaction.
       </p>
       <ErrorBox message={error} />
-      <label className={`upload-zone ${busy || locked ? "disabled" : ""}`}>
+      <label className={`upload-zone ${busy ? "disabled" : ""}`}>
         <Upload size={25} />
         <strong>Ajouter des justificatifs</strong>
         <span>PDF, JPEG, PNG, WebP · 20 Mo par fichier</span>
@@ -109,7 +104,7 @@ export function DocumentsPanel({
           aria-label="Ajouter des justificatifs"
           type="file"
           multiple
-          disabled={busy || locked}
+          disabled={busy}
           accept=".pdf,.jpg,.jpeg,.png,.webp"
           onChange={(e) => {
             const files = Array.from(e.target.files || []);
@@ -156,7 +151,7 @@ export function DocumentsPanel({
             <button
               className="icon-button red"
               aria-label={`Supprimer ${d.filename}`}
-              disabled={busy || locked}
+              disabled={busy}
               onClick={() => remove(d.id)}
             >
               <Trash2 size={17} />
@@ -166,11 +161,6 @@ export function DocumentsPanel({
       </div>
       {!transaction.documents.length && (
         <p className="note">Aucun justificatif joint pour le moment.</p>
-      )}
-      {locked && (
-        <p className="note">
-          Réactivez le compte et l’entreprise pour modifier les justificatifs.
-        </p>
       )}
     </section>
   );

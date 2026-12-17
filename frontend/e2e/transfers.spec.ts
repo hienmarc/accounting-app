@@ -7,7 +7,6 @@ test("associer un paiement de carte puis le dissocier depuis sa contrepartie", a
     name: "Entreprise fictive",
     currency: "CAD",
     notes: "",
-    archived: false,
   };
   const checking = {
     id: "checking",
@@ -15,7 +14,6 @@ test("associer un paiement de carte puis le dissocier depuis sa contrepartie", a
     name: "Chèques affaires",
     kind: "checking",
     identifiers: "",
-    archived: false,
   };
   const credit = {
     ...checking,

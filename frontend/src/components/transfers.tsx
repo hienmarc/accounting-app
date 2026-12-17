@@ -20,12 +20,10 @@ type TransferState = {
 export function TransferPanel({
   transactionId,
   currency,
-  locked,
   onChanged,
 }: {
   transactionId: string;
   currency: string;
-  locked: boolean;
   onChanged: () => void;
 }) {
   const state = useApi<TransferState>(
@@ -112,7 +110,7 @@ export function TransferPanel({
                   {entry(data.linked)}
                   <button
                     className="button secondary compact"
-                    disabled={busy || locked || data.linked.account.archived}
+                    disabled={busy}
                     onClick={unpair}
                   >
                     <Unlink size={14} />
@@ -145,7 +143,7 @@ export function TransferPanel({
                         {entry(candidate)}
                         <button
                           className="button secondary compact"
-                          disabled={busy || locked}
+                          disabled={busy}
                           aria-label={`Associer ${candidate.account.name} : ${candidate.transaction.description}`}
                           onClick={() => pair(candidate.transaction.id)}
                         >

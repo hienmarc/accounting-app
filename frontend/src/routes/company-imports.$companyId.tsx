@@ -19,7 +19,6 @@ import {
   type BulkImportPreview,
   type BulkImportResult,
   type ExpenseCategory,
-  type CsvColumnsPreview,
 } from "../api";
 import { ErrorBox, HelpTip } from "../components/ui";
 import {
@@ -46,30 +45,7 @@ const statusLabels = {
   ready: "Prêt à importer",
   unmatched: "Compte introuvable",
   ambiguous: "Identifiant ambigu",
-  archived: "Compte archivé",
   already_imported: "Déjà importé",
-};
-const columnFields = [
-  ["date", "Date", true],
-  ["description", "Description", true],
-  ["amount", "Montant signé", false],
-  ["debit", "Débit", false],
-  ["credit", "Crédit", false],
-  ["category", "Catégorie", false],
-  ["card_label", "Libellé de carte ou sous-compte", false],
-  ["notes", "Notes", false],
-] as const;
-type ColumnField = (typeof columnFields)[number][0];
-type ColumnMapping = Record<ColumnField, string>;
-const emptyColumnMapping: ColumnMapping = {
-  date: "",
-  description: "",
-  amount: "",
-  debit: "",
-  credit: "",
-  category: "",
-  card_label: "",
-  notes: "",
 };
 function CompanyImportPage() {
   const { companyId } = Route.useParams(),
@@ -78,32 +54,15 @@ function CompanyImportPage() {
     accounts = useApi<Account[]>(`/companies/${companyId}/accounts`);
   const search = Route.useSearch();
   const [kind, setKind] = useState(search.kind || "checking"),
-    [format, setFormat] = useState<"bank" | "custom">("bank"),
     [file, setFile] = useState<File | null>(null),
     [preview, setPreview] = useState<BulkImportPreview | null>(null),
     [result, setResult] = useState<BulkImportResult | null>(null),
-    [columns, setColumns] = useState<string[] | null>(null),
-    [sampleRows, setSampleRows] = useState<string[][]>([]),
-    [columnMapping, setColumnMapping] =
-      useState<ColumnMapping>(emptyColumnMapping),
-    [customAccountId, setCustomAccountId] = useState(search.accountId || "");
-  const [creditAccountId, setCreditAccountId] = useState(
-    search.kind === "credit_card" ? search.accountId || "" : "",
-  );
+    [creditAccountId, setCreditAccountId] = useState(
+      search.kind === "credit_card" ? search.accountId || "" : "",
+    );
   const creditAccount = accounts.data?.find(
-    (a) => a.id === creditAccountId && a.kind === "credit_card" && !a.archived,
+    (a) => a.id === creditAccountId && a.kind === "credit_card",
   );
-  const customAccount = accounts.data?.find(
-    (a) => a.id === customAccountId && a.kind === kind && !a.archived,
-  );
-  const columnMappingValid =
-    Boolean(columnMapping.date && columnMapping.description) &&
-    (Boolean(columnMapping.amount) &&
-    !columnMapping.debit &&
-    !columnMapping.credit
-      ? true
-      : !columnMapping.amount &&
-        Boolean(columnMapping.debit && columnMapping.credit));
   const [accountMappings, setAccountMappings] = useState<
     Record<string, string>
   >({});
@@ -130,70 +89,18 @@ function CompanyImportPage() {
     setOverrides({});
     setSelected([]);
     setAccountMappings({});
-    setColumns(null);
-    setSampleRows([]);
-    setColumnMapping(emptyColumnMapping);
     setError("");
   }
   async function inspect(e: FormEvent) {
     e.preventDefault();
     if (!file) return;
-    if (format !== "custom") {
-      reset();
-    } else {
-      setPreview(null);
-      setResult(null);
-      setConfirmed(false);
-      setError("");
-    }
+    reset();
     setBusy(true);
     const form = new FormData();
     form.append("file", file);
     try {
       let next: BulkImportPreview;
-      if (format === "custom") {
-        if (!customAccount)
-          throw new Error("Choisissez un compte actif du type sélectionné.");
-        if (!columns) {
-          const found = await api<CsvColumnsPreview>(
-            `/accounts/${customAccount.id}/imports/preview?kind=${kind}&custom_csv=true`,
-            { method: "POST", body: form },
-          );
-          setColumns(found.columns);
-          setSampleRows(found.sample_rows);
-          return;
-        }
-        if (!columnMappingValid)
-          throw new Error(
-            "Associez la date, la description et un montant ou les colonnes débit et crédit.",
-          );
-        form.append(
-          "column_mapping",
-          JSON.stringify(
-            Object.fromEntries(
-              Object.entries(columnMapping).map(([field, column]) => [
-                field,
-                column === "" ? null : Number(column),
-              ]),
-            ),
-          ),
-        );
-        const simple = await api<Preview>(
-          `/accounts/${customAccount.id}/imports/preview?kind=${kind}&custom_csv=true`,
-          { method: "POST", body: form },
-        );
-        next = {
-          filename: simple.filename,
-          groups: [
-            {
-              source_identifier: "custom-csv",
-              account: customAccount,
-              status: simple.already_imported ? "already_imported" : "ready",
-              transactions: simple.transactions,
-            },
-          ],
-        };
-      } else if (kind === "credit_card") {
+      if (kind === "credit_card") {
         if (!creditAccount)
           throw new Error("Choisissez un compte de carte de crédit actif.");
         const simple = await api<Preview>(
@@ -241,7 +148,7 @@ function CompanyImportPage() {
         Object.fromEntries(
           preview.groups.map((g) => [
             g.source_identifier,
-            g.account?.archived ? "" : g.account?.id || "",
+            g.account?.id || "",
           ]),
         ),
       ),
@@ -262,30 +169,7 @@ function CompanyImportPage() {
       ),
     );
     try {
-      if (format === "custom") {
-        if (!customAccount)
-          throw new Error("Choisissez un compte actif du type sélectionné.");
-        form.append(
-          "column_mapping",
-          JSON.stringify(
-            Object.fromEntries(
-              Object.entries(columnMapping).map(([field, column]) => [
-                field,
-                column === "" ? null : Number(column),
-              ]),
-            ),
-          ),
-        );
-        const imported = await api<{ id: string; transaction_count: number }>(
-          `/accounts/${customAccount.id}/imports?kind=${kind}&custom_csv=true&allow_possible_duplicates=${allowDuplicates}&allow_uncategorized=${missing > 0}`,
-          { method: "POST", body: form },
-        );
-        setResult({
-          imports: [{ ...imported, account_id: customAccount.id }],
-          account_count: 1,
-          transaction_count: imported.transaction_count,
-        });
-      } else if (kind === "credit_card") {
+      if (kind === "credit_card") {
         if (!creditAccount)
           throw new Error("Choisissez un compte de carte de crédit actif.");
         const imported = await api<{ id: string; transaction_count: number }>(
@@ -317,7 +201,7 @@ function CompanyImportPage() {
       ...Object.fromEntries(
         preview.groups.map((g) => [
           g.source_identifier,
-          g.account?.archived ? "" : g.account?.id || "",
+          g.account?.id || "",
         ]),
       ),
       ...accountMappings,
@@ -392,14 +276,12 @@ function CompanyImportPage() {
           <div className="eyebrow">IMPORT BANCAIRE</div>
           <h1>
             Importer un relevé
-            <HelpTip text="Sélectionnez le format adapté, chargez le CSV puis vérifiez l’aperçu. Pour les chèques, chaque sous-compte du fichier peut être associé à un compte; pour une carte, choisissez le compte de destination." />
+            <HelpTip text="Choisissez le type de relevé et le fichier CSV, puis vérifiez l’aperçu. Les relevés chèques peuvent contenir plusieurs sous-comptes; pour une carte, sélectionnez le compte de destination." />
           </h1>
           <p>
-            {format === "custom"
-              ? "Associez les colonnes de votre CSV aux champs de transaction et choisissez un compte de destination."
-              : kind === "checking"
-                ? "Répartissez les sous-comptes d’un relevé chèques vers les comptes de l’entreprise."
-                : "Importez les transactions de votre carte dans un compte de crédit choisi."}
+            {kind === "checking"
+              ? "Importez un relevé chèques et vérifiez les comptes associés à chaque sous-compte."
+              : "Importez les transactions de votre carte dans le compte de crédit choisi."}
           </p>
         </div>
       </div>
@@ -409,21 +291,6 @@ function CompanyImportPage() {
       <section className="panel bulk-upload">
         <form className="form" onSubmit={inspect}>
           <div className="bulk-options">
-            <label>
-              Format du CSV
-              <select
-                aria-label="Format du CSV"
-                disabled={busy}
-                value={format}
-                onChange={(e) => {
-                  setFormat(e.target.value as "bank" | "custom");
-                  reset();
-                }}
-              >
-                <option value="bank">Format bancaire reconnu</option>
-                <option value="custom">Associer les colonnes d’un CSV</option>
-              </select>
-            </label>
             <label>
               Type d’import
               <select
@@ -441,22 +308,22 @@ function CompanyImportPage() {
                 </option>
               </select>
             </label>
-            {format === "custom" ? (
+            {kind === "credit_card" && (
               <label>
-                Compte de destination
+                Compte de carte de crédit
                 <select
-                  aria-label="Compte de destination"
-                  value={customAccountId}
+                  aria-label="Compte de carte de crédit"
+                  value={creditAccountId}
                   disabled={busy}
                   required
                   onChange={(e) => {
-                    setCustomAccountId(e.target.value);
+                    setCreditAccountId(e.target.value);
                     reset();
                   }}
                 >
-                  <option value="">Choisir un compte</option>
+                  <option value="">Choisir une carte de crédit</option>
                   {accounts.data
-                    ?.filter((a) => a.kind === kind && !a.archived)
+                    ?.filter((a) => a.kind === "credit_card")
                     .map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}
@@ -465,32 +332,6 @@ function CompanyImportPage() {
                     ))}
                 </select>
               </label>
-            ) : (
-              kind === "credit_card" && (
-                <label>
-                  Compte de carte de crédit
-                  <select
-                    aria-label="Compte de carte de crédit"
-                    value={creditAccountId}
-                    disabled={busy}
-                    required
-                    onChange={(e) => {
-                      setCreditAccountId(e.target.value);
-                      reset();
-                    }}
-                  >
-                    <option value="">Choisir une carte de crédit</option>
-                    {accounts.data
-                      ?.filter((a) => a.kind === "credit_card" && !a.archived)
-                      .map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                          {a.identifiers ? ` · ${a.identifiers}` : ""}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              )
             )}
             <label>
               Catégorie de secours pour les dépenses
@@ -504,11 +345,9 @@ function CompanyImportPage() {
             </label>
           </div>
           <p className="helper">
-            {format === "custom"
-              ? "Les champs obligatoires sont la date, la description et un montant signé ou les colonnes débit/crédit. Pour une carte, un montant positif correspond à un achat; pour les chèques, à un dépôt. Les colonnes catégorie, libellé et notes sont facultatives."
-              : kind === "checking"
-                ? "Les numéros de compte-souscompte proposent les affectations ; vous pouvez les modifier. Seuls les comptes chèques de cette entreprise sont proposés."
-                : "Format carte fourni ou CSV simple avec en-tête date,description,montant (montant positif = achat). Seuls les comptes de carte de crédit sont proposés."}{" "}
+            {kind === "checking"
+              ? "Les sous-comptes détectés sont associés aux comptes chèques de l’entreprise. Vérifiez ou modifiez chaque association dans l’aperçu."
+              : "Choisissez le compte de crédit qui recevra les transactions."}{" "}
             Les règles proposent les catégories ; la catégorie de secours
             s’applique si aucune règle ne correspond.{" "}
             <Link to="/categories">Gérer les catégories et règles</Link>.
@@ -517,19 +356,15 @@ function CompanyImportPage() {
             <Upload size={26} />
             <strong>{file?.name || "Choisir un relevé CSV"}</strong>
             <span>
-              {format === "custom"
-                ? "Choisissez un compte de destination pour ce fichier."
-                : kind === "checking"
-                  ? "Un fichier peut alimenter plusieurs comptes chèques."
-                  : "Un fichier sera importé dans la carte de crédit sélectionnée."}
+              {kind === "checking"
+                ? "Un fichier peut alimenter plusieurs comptes chèques."
+                : "Le fichier sera importé dans la carte de crédit sélectionnée."}
             </span>
             <input
               aria-label={
-                format === "custom"
-                  ? "CSV à associer"
-                  : kind === "checking"
-                    ? "Relevé multi-comptes CSV"
-                    : "Relevé de carte de crédit CSV"
+                kind === "checking"
+                  ? "Relevé multi-comptes CSV"
+                  : "Relevé de carte de crédit CSV"
               }
               required
               type="file"
@@ -546,89 +381,18 @@ function CompanyImportPage() {
             disabled={
               !file ||
               busy ||
-              company.data?.archived ||
-              (format === "custom"
-                ? !customAccount
-                : kind === "credit_card" && !creditAccount) ||
-              (format === "custom" && Boolean(columns) && !columnMappingValid)
+              (kind === "credit_card" && !creditAccount)
             }
           >
             {busy
               ? "Analyse en cours…"
-              : format === "custom"
-                ? columns
-                  ? "Analyser les transactions"
-                  : "Lire les colonnes"
-                : kind === "credit_card"
-                  ? "Afficher l’aperçu"
-                  : "Afficher les affectations"}
+              : kind === "credit_card"
+                ? "Afficher l’aperçu"
+                : "Afficher les affectations"}
             <ArrowRight size={16} />
           </button>
         </form>
       </section>
-      {format === "custom" && columns && (
-        <section className="panel bulk-upload">
-          <h2>Associer les colonnes du fichier</h2>
-          <p className="helper">
-            Choisissez une colonne pour chaque champ. Une seule colonne de
-            montant ou les deux colonnes débit et crédit sont requises.
-          </p>
-          <div className="bulk-options">
-            {columnFields.map(([field, label, required]) => (
-              <label key={field}>
-                {label}
-                {required && " (obligatoire)"}
-                <select
-                  aria-label={`Colonne ${label}`}
-                  disabled={busy}
-                  value={columnMapping[field]}
-                  onChange={(e) => {
-                    setColumnMapping((current) => ({
-                      ...current,
-                      [field]: e.target.value,
-                    }));
-                    setPreview(null);
-                    setResult(null);
-                    setSelected([]);
-                    setConfirmed(false);
-                  }}
-                >
-                  <option value="">Ne pas associer</option>
-                  {columns.map((column, index) => (
-                    <option key={index} value={index}>
-                      {column} · colonne {index + 1}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </div>
-          {sampleRows.length > 0 && (
-            <div className="table-wrap preview-table">
-              <table>
-                <thead>
-                  <tr>
-                    {columns.map((column, index) => (
-                      <th key={index}>
-                        {column} · {index + 1}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {sampleRows.map((row, rowIndex) => (
-                    <tr key={rowIndex}>
-                      {columns.map((_, index) => (
-                        <td key={index}>{row[index] || ""}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
       {result ? (
         <section className="panel import-success">
           <CheckCircle2 size={28} />
@@ -662,14 +426,12 @@ function CompanyImportPage() {
             <div className="section-heading">
               <div>
                 <h2>
-                  {kind === "checking" && format !== "custom"
+                  {kind === "checking"
                     ? "Affectations du relevé"
-                    : format === "custom"
-                      ? "Aperçu du CSV personnalisé"
-                      : "Aperçu de la carte de crédit"}
+                    : "Aperçu de la carte de crédit"}
                 </h2>
                 <p>
-                  {kind === "checking" && format !== "custom"
+                  {kind === "checking"
                     ? `${preview.groups.length} sous-compte(s) détecté(s) · `
                     : ""}
                   {rows.length} transaction(s) sélectionnée(s)
@@ -681,8 +443,8 @@ function CompanyImportPage() {
                 <AlertTriangle size={18} />
                 <p>
                   Choisissez un compte de destination pour les groupes sans
-                  correspondance. Les groupes sans compte, archivés ou déjà
-                  importés ne seront pas enregistrés.
+                  correspondance. Les groupes sans compte ou déjà importés ne
+                  seront pas enregistrés.
                 </p>
               </div>
             )}
@@ -701,15 +463,13 @@ function CompanyImportPage() {
                       onChange={() => toggle(group.source_identifier)}
                     />
                     <strong>
-                      {format === "custom"
-                        ? "CSV personnalisé"
-                        : kind === "checking"
-                          ? group.source_identifier
-                          : "Carte de crédit"}
+                      {kind === "checking"
+                        ? group.source_identifier
+                        : "Carte de crédit"}
                     </strong>
                     <ArrowRight size={14} />
                   </label>
-                  {kind === "checking" && format !== "custom" ? (
+                  {kind === "checking" ? (
                     <label className="group-destination">
                       Compte dans l’application
                       <select
@@ -725,7 +485,7 @@ function CompanyImportPage() {
                       >
                         <option value="">Choisir un compte</option>
                         {accounts.data
-                          ?.filter((a) => a.kind === kind && !a.archived)
+                          ?.filter((a) => a.kind === kind)
                           .map((a) => (
                             <option key={a.id} value={a.id}>
                               {a.name}

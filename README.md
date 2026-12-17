@@ -13,8 +13,11 @@ cd /Users/marcantoinehien/Developer/accounting-app
 ```
 
 - Application : http://127.0.0.1:3000
-- Documentation API : http://127.0.0.1:8000/docs
-- Ctrl+C arrête les deux serveurs. Les ports 3000 et 8000 doivent être libres.
+- Documentation API : http://127.0.0.1:18765/docs
+- Ctrl+C arrête les deux serveurs. Les ports 3000 et 18765 doivent être libres.
+- Si le port API est occupé, choisissez-en un autre, par exemple :
+  `COMPTA_API_PORT=18766 ./scripts/dev.sh` ou
+  `COMPTA_API_PORT=18766 npm run desktop:dev`.
 
 L’installation crée une base vide. Aucun relevé personnel n’est préchargé. Les fichiers dans `examples/` sont des exemples fictifs.
 
@@ -65,7 +68,7 @@ avertissement Gatekeeper.
 5. Joindre un ou plusieurs reçus/factures PDF, JPEG, PNG ou WebP, jusqu’à 20 Mo par fichier.
 6. Consulter le dashboard de l’entreprise pour un mois, une plage de dates (bornes incluses) ou tous les mois ; joindre les justificatifs directement depuis sa liste de dépenses. Filtrer et exporter les transactions d’un compte en CSV.
 
-Entreprises et comptes sont modifiables et archivables. L’archivage conserve l’historique et bloque les nouvelles écritures. Le type de compte et la devise sont verrouillés après le premier import.
+Entreprises et comptes sont modifiables. Le type de compte et la devise sont verrouillés après le premier import.
 
 ## Imports CSV
 
@@ -123,14 +126,14 @@ reprises après leur application. Sur l’accueil, toutes les entreprises, tous 
 comptes et toutes les dates sont sélectionnés par défaut.
 
 La fenêtre permet de choisir une entreprise ou toutes les entreprises, plusieurs
-comptes (archives comprises), puis un mois, une année, une plage de dates avec
+comptes, puis un mois, une année, une plage de dates avec
 bornes incluses ou toutes les dates. Changer d’entreprise renouvelle les comptes
 proposés et les sélectionne tous. Le fichier contient uniquement les entreprises,
 comptes et transactions de la sélection, les imports concernés et les métadonnées
 de leurs justificatifs. Les catégories et règles restent globales. Une liaison
 de transfert n’est incluse que si ses deux transactions sont exportées.
 
-L’export remplit les neuf onglets `D_*` du modèle fourni, avec une ligne par
+L’export remplit les dix onglets `D_*` du modèle fourni, avec une ligne par
 enregistrement et les colonnes originales. Les présentations, les formules,
 le graphique et les styles du modèle sont conservés. Les tableaux de données
 et la capacité du journal et de la vue par compte s’adaptent automatiquement
@@ -146,7 +149,7 @@ ni bibliothèque Excel supplémentaire. L’API est `GET /api/export/excel` avec
 `company_id`, `account_ids` répétés et une période optionnels : `month`, `year`
 ou le couple `start_date` / `end_date` (bornes incluses). Ces paramètres filtrent
 les données, pas seulement les présentations. `GET /api/export/options` fournit
-les entreprises et comptes disponibles, archives comprises.
+les entreprises et comptes disponibles.
 Les lectures utilisent un même instantané transactionnel de la base.
 
 Les montants bruts restent en centimes. Les textes importés sont des chaînes
@@ -247,7 +250,7 @@ Les dépenses sans catégorie sont regroupées sous « Sans catégorie ». Au-de
 
 ## Identifiants et navigation
 
-Les formulaires demandent un identifiant : `345243-EOP` pour un compte chèques, `1234` pour une carte. Plusieurs cartes supplémentaires du même compte peuvent être saisies comme `1234, 5678`. Les sous-comptes sont normalisés en majuscules. Un identifiant ne peut être partagé par deux comptes de même type dans la même entreprise, y compris les comptes archivés. Les anciennes fiches sans identifiant ou avec un ancien libellé libre doivent être corrigées avant l’affectation automatique ; aucun identifiant n’est inventé.
+Les formulaires demandent un identifiant : `345243-EOP` pour un compte chèques, `1234` pour une carte. Plusieurs cartes supplémentaires du même compte peuvent être saisies comme `1234, 5678`. Les sous-comptes sont normalisés en majuscules. Un identifiant ne peut être partagé par deux comptes de même type dans la même entreprise. Les anciennes fiches sans identifiant ou avec un ancien libellé libre doivent être corrigées avant l’affectation automatique ; aucun identifiant n’est inventé.
 
 La barre latérale déplie les comptes de l’entreprise active. Elle reconnaît l’entreprise depuis son dashboard, un compte, une transaction ou un écran d’import, et met en évidence le compte en cours.
 

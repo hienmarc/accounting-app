@@ -25,6 +25,12 @@ import {
   money,
   dateLabel,
 } from "../api";
+import {
+  companyIconLabels,
+  companyIcons,
+  defaultCompanyIcon,
+  type CompanyIconName,
+} from "./company-icons";
 
 export function ErrorBox({ message }: { message: string }) {
   return message ? (
@@ -165,7 +171,10 @@ export function CompanyForm({
   onClose: () => void;
 }) {
   const [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [selectedIcon, setSelectedIcon] = useState(
+      initial?.icon || defaultCompanyIcon,
+    );
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -178,7 +187,7 @@ export function CompanyForm({
           name: f.get("name"),
           currency: f.get("currency"),
           notes: f.get("notes"),
-          archived: f.get("archived") === "on",
+          icon: selectedIcon,
         }),
       );
       onSaved();
@@ -198,6 +207,7 @@ export function CompanyForm({
         </span>
         <input
           autoFocus
+          aria-label="Nom de l’entreprise"
           name="name"
           required
           maxLength={160}
@@ -206,11 +216,40 @@ export function CompanyForm({
         />
       </label>
       <label>
+        Icône de l’entreprise
+        <div
+          className="company-icon-picker"
+          role="group"
+          aria-label="Icône de l’entreprise"
+        >
+          {(Object.keys(companyIcons) as CompanyIconName[]).map((icon) => {
+            const Icon = companyIcons[icon];
+            return (
+              <button
+                key={icon}
+                type="button"
+                className={`company-icon-option ${selectedIcon === icon ? "selected" : ""}`}
+                aria-label={companyIconLabels[icon]}
+                aria-pressed={selectedIcon === icon}
+                title={companyIconLabels[icon]}
+                onClick={() => setSelectedIcon(icon)}
+              >
+                <Icon size={20} />
+              </button>
+            );
+          })}
+        </div>
+      </label>
+      <label>
         <span className="label-with-help">
           Devise
           <HelpTip text="La devise sert à afficher les montants. Elle ne peut plus être modifiée après le premier import." />
         </span>
-        <select name="currency" defaultValue={initial?.currency || "CAD"}>
+        <select
+          aria-label="Devise"
+          name="currency"
+          defaultValue={initial?.currency || "CAD"}
+        >
           <option value="CAD">Dollar canadien · CAD</option>
           <option value="USD">Dollar américain · USD</option>
           <option value="EUR">Euro · EUR</option>
@@ -226,16 +265,6 @@ export function CompanyForm({
           placeholder="Informations complémentaires"
         />
       </label>
-      {initial && (
-        <label className="check">
-          <input
-            type="checkbox"
-            name="archived"
-            defaultChecked={initial.archived}
-          />{" "}
-          Entreprise archivée
-        </label>
-      )}
       <div className="form-actions">
         <button type="button" className="button secondary" onClick={onClose}>
           Annuler
@@ -275,7 +304,6 @@ export function AccountForm({
           name: f.get("name"),
           kind: f.get("kind"),
           identifiers: f.get("identifiers"),
-          archived: f.get("archived") === "on",
         }),
       );
       onSaved();
@@ -305,6 +333,7 @@ export function AccountForm({
           <HelpTip text="Choisissez compte chèques pour les relevés bancaires ou carte de crédit pour les relevés de carte. Le type est verrouillé après le premier import." />
         </span>
         <select
+          aria-label="Type de compte"
           name="kind"
           value={accountKind}
           onChange={(e) => setAccountKind(e.target.value as Account["kind"])}
@@ -321,6 +350,11 @@ export function AccountForm({
           <HelpTip text="Chèques : numéro de compte et sous-compte séparés par un tiret, en conservant les zéros initiaux. Carte : les quatre derniers chiffres; plusieurs cartes peuvent être séparées par une virgule." />
         </span>
         <input
+          aria-label={
+            accountKind === "credit_card"
+              ? "Identifiants des cartes"
+              : "Identifiant du compte"
+          }
           name="identifiers"
           required
           maxLength={1000}
@@ -335,16 +369,6 @@ export function AccountForm({
           ? "Les 4 derniers chiffres uniquement. Plusieurs cartes du même compte : séparez-les par une virgule."
           : "Numéro de compte et sous-compte séparés par un tiret. Conservez les zéros initiaux du relevé."}
       </p>
-      {initial && (
-        <label className="check">
-          <input
-            name="archived"
-            type="checkbox"
-            defaultChecked={initial.archived}
-          />{" "}
-          Compte archivé
-        </label>
-      )}
       <div className="form-actions">
         <button type="button" className="button secondary" onClick={onClose}>
           Annuler
@@ -374,10 +398,7 @@ export function AccountCard({ account }: { account: Account }) {
             : "COMPTE CHÈQUES"}
         </span>
         <h3>{account.name}</h3>
-        <p>
-          {account.identifiers || "Aucun identifiant ajouté"}
-          {account.archived ? " · Archivé" : ""}
-        </p>
+        <p>{account.identifiers || "Aucun identifiant ajouté"}</p>
       </div>
       <ArrowRight size={19} />
     </Link>

@@ -6,12 +6,13 @@ from zipfile import ZipFile
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 
 from app.config import Settings
 from app.excel_export import TEMPLATE, fill_raw
 from app.main import create_app
 from app.models import Base
+from app.repository import export_snapshot
 
 NS = {"x": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 
@@ -86,6 +87,41 @@ def replace_all_members(content, replace):
         for item in source.infolist():
             archive.writestr(item, replace(item.filename, source.read(item.filename)))
     return output.getvalue()
+
+
+def test_export_snapshot_uses_model_column_order_for_migrated_tables():
+    engine = create_engine("sqlite://")
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            """
+            CREATE TABLE companies (
+                id VARCHAR(36) PRIMARY KEY,
+                name VARCHAR(160) NOT NULL,
+                currency VARCHAR(3) NOT NULL,
+                notes TEXT NOT NULL,
+                archived BOOLEAN NOT NULL,
+                icon VARCHAR(32) NOT NULL
+            )
+            """
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO companies VALUES "
+            "('c1', 'Entreprise', 'CAD', '', 1, 'briefcase')"
+        )
+
+    company = export_snapshot(engine)["companies"]
+
+    assert company["columns"] == [
+        "id",
+        "name",
+        "currency",
+        "notes",
+        "icon",
+        "archived",
+    ]
+    assert company["rows"][0]["icon"] == "briefcase"
+    assert company["rows"][0]["archived"] is True
+    engine.dispose()
 
 
 @pytest.fixture
@@ -210,7 +246,8 @@ def test_excel_uses_template_and_exports_every_table_without_mutating_db(export_
         assert [cell_value(c) for c in header] == list(table.columns.keys())
         assert len(sheets[f"D_{name}"].findall("x:sheetData/x:row", NS)) > 1
     assert values(sheets["D_companies"])["A3"] == "c2"
-    assert values(sheets["D_companies"])["E3"] == 1
+    assert values(sheets["D_companies"])["E3"] == "building"
+    assert values(sheets["D_companies"])["F3"] == 1
     raw = values(sheets["D_transactions"])
     assert raw["D2"] == "2025-12-31"
     assert raw["E2"] == '=HYPERLINK("bad")'
@@ -237,7 +274,7 @@ def test_excel_uses_template_and_exports_every_table_without_mutating_db(export_
     assert "MATCH(B8,raw_supporting_documents[transaction_id],0)" in (
         journal_document_formula
     )
-    assert values(sheets["Synthèse"])["C5"] == "c1"
+    assert values(sheets["Synthèse"])["C5"] == "c2"
     assert values(sheets["Synthèse"])["C6"] == "Toutes les dates"
     assert formula(sheets["Synthèse"], "C14").startswith("IF($J$5,SUM('Mensuel'!")
     assert book.find("x:calcPr", NS).get("fullCalcOnLoad") == "1"
@@ -401,7 +438,7 @@ def test_custom_excel_template_upload_validation_and_export(export_app):
     assert library["data_sheets"][0] == {
         "sheet_name": "D_companies",
         "table_name": "raw_companies",
-        "columns": ["id", "name", "currency", "notes", "archived"],
+        "columns": ["id", "name", "currency", "notes", "icon", "archived"],
     }
 
     response = client.get(f"/api/export/excel?template_id={template['id']}")
@@ -459,17 +496,15 @@ def exported_ids(sheet):
     ]
 
 
-def test_export_options_include_archived_companies_and_accounts(export_app):
+def test_export_options_include_all_companies_and_accounts(export_app):
     client, engine = export_app
     seed(engine)
     response = client.get("/api/export/options")
     assert response.status_code == 200
     assert {r["id"] for r in response.json()["companies"]} == {"c1", "c2"}
     assert {r["id"] for r in response.json()["accounts"]} == {"a0", "a1"}
-    assert (
-        next(r for r in response.json()["accounts"] if r["id"] == "a1")["archived"]
-        is True
-    )
+    assert all("archived" not in row for row in response.json()["companies"])
+    assert all("archived" not in row for row in response.json()["accounts"])
 
 
 def test_export_filters_company_accounts_period_and_related_tables(export_app):

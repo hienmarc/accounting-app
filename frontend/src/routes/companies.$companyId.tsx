@@ -170,7 +170,6 @@ function CompanyPage() {
           <div className="eyebrow">TABLEAU DE BORD</div>
           <h1>
             {c?.name || "Votre entreprise"}
-            {c?.archived && <span className="badge neutral">Archivée</span>}
             <HelpTip text="Les revenus et dépenses du tableau de bord proviennent des transactions importées. Les transferts sont exclus; la différence n’est pas un solde bancaire." />
           </h1>
           <p>
@@ -178,14 +177,24 @@ function CompanyPage() {
             choisie.
           </p>
         </div>
-        <button
-          className="button secondary"
-          onClick={() => setModal("company")}
-          disabled={!c}
-        >
-          <Pencil size={16} />
-          Modifier
-        </button>
+        <div className="actions">
+          <Link
+            className="button secondary"
+            to="/company-imports/$companyId"
+            params={{ companyId }}
+          >
+            <Upload size={16} />
+            Importer un relevé
+          </Link>
+          <button
+            className="button secondary"
+            onClick={() => setModal("company")}
+            disabled={!c}
+          >
+            <Pencil size={16} />
+            Modifier
+          </button>
+        </div>
       </div>
       <section
         className="panel dashboard-period"
@@ -329,19 +338,8 @@ function CompanyPage() {
                 <p>Consultez les transactions ou importez un relevé.</p>
               </div>
               <div className="actions">
-                {!c?.archived && (
-                  <Link
-                    className="button secondary"
-                    to="/company-imports/$companyId"
-                    params={{ companyId }}
-                  >
-                    <Upload size={16} />
-                    Importer un relevé
-                  </Link>
-                )}
                 <button
                   className="button"
-                  disabled={c?.archived}
                   onClick={() => setModal("account")}
                 >
                   <Plus size={17} />
@@ -575,10 +573,6 @@ function CompanyPage() {
           </p>
           <TransactionDocuments
             transactionId={expense.id}
-            locked={Boolean(
-              c?.archived ||
-              d?.accounts.find((a) => a.id === expense.account_id)?.archived,
-            )}
             onChanged={dashboard.reload}
           />
         </Modal>

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
+import type { CompanyIconName } from "./components/company-icons";
 export type Company = {
   id: string;
   name: string;
   currency: string;
   notes: string;
-  archived: boolean;
+  icon: CompanyIconName;
 };
 export type Account = {
   id: string;
@@ -12,7 +13,6 @@ export type Account = {
   name: string;
   kind: "checking" | "credit_card";
   identifiers: string;
-  archived: boolean;
   transaction_count?: number;
 };
 export type Transaction = {
@@ -202,14 +202,10 @@ export type ImportTransaction = Pick<
   suggested_category_id?: string;
   category_rule?: Pick<CategoryRule, "id" | "operator" | "pattern"> | null;
 };
-export type CsvColumnsPreview = {
-  columns: string[];
-  sample_rows: string[][];
-};
 export type BulkImportGroup = {
   source_identifier: string;
   account: Account | null;
-  status: "ready" | "unmatched" | "ambiguous" | "archived" | "already_imported";
+  status: "ready" | "unmatched" | "ambiguous" | "already_imported";
   transactions: ImportTransaction[];
 };
 export type BulkImportPreview = { filename: string; groups: BulkImportGroup[] };

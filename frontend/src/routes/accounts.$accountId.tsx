@@ -95,8 +95,7 @@ function AccountPage() {
       `/accounts/${accountId}/transactions${all ? "" : `?month=${month}`}`,
     ),
     batches = useApi<Batch[]>(`/accounts/${accountId}/imports`);
-  const a = account.data,
-    locked = a?.archived || company.data?.archived;
+  const a = account.data;
   useExportViewDefaults({
     path: `/accounts/${accountId}`,
     mode: all ? "all" : "month",
@@ -157,10 +156,7 @@ function AccountPage() {
           <div className="eyebrow">
             {a?.kind === "credit_card" ? "CARTE DE CRÉDIT" : "COMPTE CHÈQUES"}
           </div>
-          <h1>
-            {a?.name || "Votre compte"}
-            {a?.archived && <span className="badge neutral">Archivé</span>}
-          </h1>
+          <h1>{a?.name || "Votre compte"}</h1>
           <p>
             {a?.identifiers || "Transactions et justificatifs de votre compte"}
           </p>
@@ -174,7 +170,7 @@ function AccountPage() {
             <Pencil size={16} />
             Modifier
           </button>
-          {!locked && a && (
+          {a && (
             <Link
               className="button"
               to="/company-imports/$companyId"
@@ -321,7 +317,7 @@ function AccountPage() {
                     Original
                   </a>
                   <button
-                    disabled={busy || locked}
+                    disabled={busy}
                     className="button danger compact"
                     onClick={() => undo(b)}
                   >

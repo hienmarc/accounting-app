@@ -9,7 +9,6 @@ test("catégories, règles, import multi-comptes et sous-navigation", async ({
     name: "Entreprise multi-comptes",
     currency: "CAD",
     notes: "",
-    archived: false,
   };
   const accounts = [
     {
@@ -18,7 +17,6 @@ test("catégories, règles, import multi-comptes et sous-navigation", async ({
       name: "Chèques EOP",
       kind: "checking",
       identifiers: "1234567-EOP",
-      archived: false,
     },
     {
       id: "et1",
@@ -26,7 +24,6 @@ test("catégories, règles, import multi-comptes et sous-navigation", async ({
       name: "Épargne ET1",
       kind: "checking",
       identifiers: "1234567-ET1",
-      archived: false,
     },
   ];
   const categories: { id: string; name: string; transaction_count: number }[] =

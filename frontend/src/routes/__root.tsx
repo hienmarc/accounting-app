@@ -14,7 +14,6 @@ import {
   LayoutDashboard,
   Layers3,
   Plus,
-  ShieldCheck,
   Tags,
 } from "lucide-react";
 import {
@@ -125,28 +124,20 @@ function Root() {
                 </Link>
               </div>
               <nav aria-label="Entreprises">
-                {companies.data
-                  ?.filter((c) => !c.archived || c.id === selectedCompany)
-                  .map((c) => (
-                    <CompanyNavigation
-                      key={c.id}
-                      company={c}
-                      selected={c.id === selectedCompany}
-                      activeAccountId={accountId}
-                    />
-                  ))}
+                {companies.data?.map((c) => (
+                  <CompanyNavigation
+                    key={c.id}
+                    company={c}
+                    selected={c.id === selectedCompany}
+                    activeAccountId={accountId}
+                  />
+                ))}
               </nav>
               <div className="sidebar-bottom">
                 <div className="local-status">
                   <span />
                   Stockage local
                 </div>
-                <p>
-                  Votre tenue de livres,
-                  <br />
-                  une entreprise à la fois.
-                </p>
-                <span className="version">MVP · Utilisateur unique</span>
               </div>
             </aside>
             <div className="main-wrap">
@@ -160,9 +151,6 @@ function Root() {
                     transactionMonth={transaction.data?.date.slice(0, 7)}
                     contextLoading={Boolean(transactionId && !transaction.data)}
                   />
-                  <span className="local-pill">
-                    <ShieldCheck size={14} /> Espace personnel
-                  </span>
                 </div>
               </header>
               <main>

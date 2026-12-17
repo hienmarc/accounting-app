@@ -18,13 +18,7 @@ from .analytics import summarize_charts
 from .categories import CategoryError, category_name, import_categories
 from .category_rules import first_match, suggest_categories
 from .config import Settings
-from .csv_import import (
-    ImportError,
-    csv_columns,
-    parse_column_mapping,
-    parse_csv,
-    parse_mapped_csv,
-)
+from .csv_import import ImportError, parse_csv
 from .database import Database
 from .excel_export import (
     ExcelExportError,
@@ -107,13 +101,7 @@ def create_app(settings: Settings | None = None):
         return obj
 
     def writable_account(repo, account_id):
-        account = require(repo, Account, account_id)
-        company = require(repo, Company, account.company_id)
-        if account.archived or company.archived:
-            raise HTTPException(
-                409, "Réactivez l’entreprise et le compte avant de les modifier."
-            )
-        return account
+        return require(repo, Account, account_id)
 
     def period(month):
         if month is None:
@@ -130,13 +118,13 @@ def create_app(settings: Settings | None = None):
 
     def company_data(c):
         return {
-            k: getattr(c, k) for k in ("id", "name", "currency", "notes", "archived")
+            k: getattr(c, k) for k in ("id", "name", "currency", "notes", "icon")
         }
 
     def account_data(a):
         return {
             k: getattr(a, k)
-            for k in ("id", "company_id", "name", "kind", "identifiers", "archived")
+            for k in ("id", "company_id", "name", "kind", "identifiers")
         }
 
     def transaction_data(t, count=0):
@@ -447,8 +435,19 @@ def create_app(settings: Settings | None = None):
                 409, "La devise ne peut plus être modifiée après un import."
             )
         for k, v in data.model_dump().items():
+            if k == "icon" and k not in data.model_fields_set:
+                continue
             setattr(c, k, v)
         return company_data(c)
+
+    @app.delete("/api/companies/{id}", status_code=204)
+    def delete_company(id: str, repo=Depends(repository)):
+        company = require(repo, Company, id)
+        storage_keys = repo.delete_company(company)
+        repo.session.commit()
+        for key in storage_keys:
+            storage.delete(key)
+        return Response(status_code=204)
 
     @app.get("/api/companies/{id}/accounts")
     def accounts(id: str, repo=Depends(repository)):
@@ -472,8 +471,7 @@ def create_app(settings: Settings | None = None):
 
     @app.post("/api/companies/{id}/accounts", status_code=201)
     def create_account(id: str, data: AccountInput, repo=Depends(repository)):
-        if require(repo, Company, id).archived:
-            raise HTTPException(409, "Cette entreprise est archivée.")
+        require(repo, Company, id)
         unique_identifiers(repo, id, data)
         return account_data(repo.add(Account(company_id=id, **data.model_dump())))
 
@@ -484,8 +482,6 @@ def create_app(settings: Settings | None = None):
     @app.put("/api/accounts/{id}")
     def update_account(id: str, data: AccountInput, repo=Depends(repository)):
         a = require(repo, Account, id)
-        if require(repo, Company, a.company_id).archived:
-            raise HTTPException(409, "Cette entreprise est archivée.")
         if data.kind != a.kind and repo.transactions(account_id=id):
             raise HTTPException(
                 409, "Le type de compte ne peut plus être modifié après un import."
@@ -656,10 +652,7 @@ def create_app(settings: Settings | None = None):
         return Response(status_code=204)
 
     def importable_company(repo, id):
-        company = require(repo, Company, id)
-        if company.archived:
-            raise HTTPException(409, "Cette entreprise est archivée.")
-        return company
+        return require(repo, Company, id)
 
     @app.post("/api/companies/{id}/imports/preview")
     async def company_import_preview(
@@ -742,8 +735,6 @@ def create_app(settings: Settings | None = None):
         id: str,
         file: UploadFile = File(...),
         kind: Literal["checking", "credit_card"] | None = None,
-        custom_csv: bool = False,
-        column_mapping: str | None = Form(None),
         repo=Depends(repository),
     ):
         account = writable_account(repo, id)
@@ -754,15 +745,7 @@ def create_app(settings: Settings | None = None):
             )
         content = await upload_bytes(file)
         try:
-            if custom_csv and column_mapping is None:
-                return csv_columns(content)
-            rows = (
-                parse_mapped_csv(
-                    content, account.kind, parse_column_mapping(column_mapping)
-                )
-                if custom_csv and column_mapping is not None
-                else parse_csv(content, account.kind)
-            )
+            rows = parse_csv(content, account.kind)
         except ImportError as exc:
             raise HTTPException(422, str(exc)) from exc
         suggestions = suggest_categories(repo, rows)
@@ -795,8 +778,6 @@ def create_app(settings: Settings | None = None):
         id: str,
         file: UploadFile = File(...),
         kind: Literal["checking", "credit_card"] | None = None,
-        custom_csv: bool = False,
-        column_mapping: str | None = Form(None),
         default_category_id: str = Form(""),
         categories: str = Form("{}"),
         allow_uncategorized: bool = False,
@@ -815,18 +796,10 @@ def create_app(settings: Settings | None = None):
         if repo.imported_file(id, file_hash):
             raise HTTPException(409, "Ce fichier a déjà été importé dans ce compte.")
         try:
-            if custom_csv and column_mapping is None:
-                raise ImportError("Associez les colonnes du CSV avant l’import.")
-            rows = (
-                parse_mapped_csv(
-                    content, account.kind, parse_column_mapping(column_mapping)
-                )
-                if custom_csv
-                else parse_csv(content, account.kind)
-            )
+            rows = parse_csv(content, account.kind)
         except ImportError as exc:
             raise HTTPException(422, str(exc)) from exc
-        if account.kind == "checking" and not custom_csv:
+        if account.kind == "checking":
             sources = {r.card_label for r in rows if r.card_label}
             if source_account is not None:
                 if source_account not in sources:
@@ -839,8 +812,7 @@ def create_app(settings: Settings | None = None):
                 )
         identifiers = set(identifier_list(account.identifiers, account.kind))
         if (
-            not custom_csv
-            and identifiers
+            identifiers
             and any(
                 source_identifier(row.card_label, account.kind) not in identifiers
                 for row in rows

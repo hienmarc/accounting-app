@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Building2, CreditCard, Landmark } from "lucide-react";
 import { useApi, type Account, type Company } from "../api";
+import { companyIcons, defaultCompanyIcon } from "./company-icons";
 export function CompanyNavigation({
   company,
   selected,
@@ -13,6 +14,9 @@ export function CompanyNavigation({
   const accounts = useApi<Account[]>(
     selected ? `/companies/${company.id}/accounts` : null,
   );
+  const CompanyIcon =
+    companyIcons[company.icon as keyof typeof companyIcons] ||
+    companyIcons[defaultCompanyIcon];
   return (
     <div className="company-navigation">
       <Link
@@ -20,7 +24,7 @@ export function CompanyNavigation({
         params={{ companyId: company.id }}
         className={`nav-item ${selected ? "active" : ""}`}
       >
-        <Building2 size={17} />
+        <CompanyIcon size={17} />
         <span>{company.name}</span>
       </Link>
       {selected && (
@@ -38,10 +42,7 @@ export function CompanyNavigation({
                 className={`account-subitem ${activeAccountId === account.id ? "active" : ""}`}
               >
                 <Icon size={14} />
-                <span title={account.name}>
-                  {account.name}
-                  {account.archived ? " · Archivé" : ""}
-                </span>
+                <span title={account.name}>{account.name}</span>
               </Link>
             );
           })}

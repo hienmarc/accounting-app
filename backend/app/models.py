@@ -32,6 +32,9 @@ class Company(Base):
     name: Mapped[str] = mapped_column(String(160))
     currency: Mapped[str] = mapped_column(String(3), default="CAD")
     notes: Mapped[str] = mapped_column(Text, default="")
+    icon: Mapped[str] = mapped_column(
+        String(32), default="building", server_default="building"
+    )
     archived: Mapped[bool] = mapped_column(default=False)
 
 

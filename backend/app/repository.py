@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from .models import (
     Account,
+    Base,
     CategoryRule,
     Company,
     Document,
@@ -30,6 +31,12 @@ def export_snapshot(engine):
             result = {}
             for name in sorted(inspect(connection).get_table_names()):
                 table = Table(name, metadata, autoload_with=connection)
+                columns = list(table.columns.keys())
+                model_table = Base.metadata.tables.get(name)
+                if model_table is not None:
+                    model_columns = list(model_table.columns.keys())
+                    if set(columns) == set(model_columns):
+                        columns = model_columns
                 rows = (
                     connection.execute(
                         select(table).order_by(*table.primary_key.columns)
@@ -38,7 +45,7 @@ def export_snapshot(engine):
                     .all()
                 )
                 result[name] = {
-                    "columns": list(table.columns.keys()),
+                    "columns": columns,
                     "rows": [dict(row) for row in rows],
                 }
             return result
@@ -61,11 +68,51 @@ class Repository:
 
     def companies(self):
         return self.session.scalars(
-            select(Company).order_by(Company.archived, Company.name)
+            select(Company).order_by(Company.name)
         ).all()
 
+    def delete_company(self, company):
+        accounts = self.session.scalars(
+            select(Account).where(Account.company_id == company.id)
+        ).all()
+        account_ids = [account.id for account in accounts]
+        imports = self.session.scalars(
+            select(ImportBatch).where(ImportBatch.account_id.in_(account_ids))
+        ).all()
+        transactions = self.session.scalars(
+            select(Transaction).where(Transaction.account_id.in_(account_ids))
+        ).all()
+        transaction_ids = [transaction.id for transaction in transactions]
+        documents = self.session.scalars(
+            select(Document).where(Document.transaction_id.in_(transaction_ids))
+        ).all()
+        transfer_links = self.session.scalars(
+            select(TransferLink).where(
+                (TransferLink.outgoing_transaction_id.in_(transaction_ids))
+                | (TransferLink.incoming_transaction_id.in_(transaction_ids))
+            )
+        ).all()
+
+        storage_keys = [
+            item.storage_key for item in [*imports, *documents]
+        ]
+        for item in [*transfer_links, *documents]:
+            self.remove(item)
+        self.session.flush()
+        for item in transactions:
+            self.remove(item)
+        self.session.flush()
+        for item in imports:
+            self.remove(item)
+        self.session.flush()
+        for item in accounts:
+            self.remove(item)
+        self.session.flush()
+        self.remove(company)
+        return storage_keys
+
     def accounts(self, company_id=None):
-        stmt = select(Account).order_by(Account.archived, Account.name, Account.id)
+        stmt = select(Account).order_by(Account.name, Account.id)
         if company_id is not None:
             stmt = stmt.where(Account.company_id == company_id)
         return self.session.scalars(stmt).all()
