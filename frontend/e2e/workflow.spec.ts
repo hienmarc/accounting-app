@@ -100,17 +100,35 @@ test("entreprise, compte, import, justificatifs et modification", async ({
       mimeType: "application/pdf",
       buffer: Buffer.from("%PDF-1.4\n%test\n%%EOF"),
     },
+    {
+      name: "recu.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aXkAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    },
   ]);
   await expect(
-    page.getByRole("link", { name: "recu.pdf", exact: true }),
+    page.getByRole("button", { name: "recu.pdf", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "facture.pdf", exact: true }),
+    page.getByRole("button", { name: "facture.pdf", exact: true }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "recu.pdf", exact: true }).click();
+  await expect(page.getByTitle("Aperçu de recu.pdf")).toHaveAttribute(
+    "src",
+    /\/api\/documents\/[^/]+\/file$/,
+  );
+  await page.getByRole("button", { name: "recu.png", exact: true }).click();
+  await expect(page.getByAltText("Aperçu de recu.png")).toBeVisible();
+  await expect(page.getByTitle("Aperçu de recu.pdf")).toHaveCount(0);
+  await page.getByRole("button", { name: "Fermer l’aperçu" }).click();
+  await expect(page.getByAltText("Aperçu de recu.png")).toHaveCount(0);
   await page.reload();
   await expect(page.getByLabel("Catégorie")).toHaveValue("Fournitures");
   await expect(
-    page.getByRole("link", { name: "recu.pdf", exact: true }),
+    page.getByRole("button", { name: "recu.pdf", exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: "test-results/transaction.png",

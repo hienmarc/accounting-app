@@ -124,6 +124,7 @@ async function createMainWindow() {
     webPreferences: {
       contextIsolation: true,
       sandbox: true,
+      plugins: true,
     },
   });
   const allowedOrigin = new URL(appUrl).origin;

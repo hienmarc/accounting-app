@@ -1,12 +1,5 @@
 import { useState } from "react";
-import {
-  Download,
-  ExternalLink,
-  FileText,
-  Paperclip,
-  Trash2,
-  Upload,
-} from "lucide-react";
+import { Download, FileText, Paperclip, Trash2, Upload } from "lucide-react";
 import { api, useApi, type TransactionDetail } from "../api";
 import { ErrorBox, Loading } from "./ui";
 
@@ -42,7 +35,9 @@ export function DocumentsPanel({
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [notice, setNotice] = useState("");
+    [notice, setNotice] = useState(""),
+    [previewId, setPreviewId] = useState<string | null>(null);
+  const preview = transaction.documents.find((d) => d.id === previewId);
   async function upload(files: File[]) {
     if (!files.length) return;
     setBusy(true);
@@ -128,14 +123,14 @@ export function DocumentsPanel({
           <div className="document" key={d.id}>
             <FileText size={23} />
             <div className="grow">
-              <a
-                href={`/api/documents/${d.id}/file`}
-                target="_blank"
-                rel="noreferrer"
+              <button
+                type="button"
+                className="document-preview-button"
+                aria-expanded={previewId === d.id}
+                onClick={() => setPreviewId(previewId === d.id ? null : d.id)}
               >
                 {d.filename}
-                <ExternalLink size={12} />
-              </a>
+              </button>
               <small className="block muted">
                 {Math.ceil(d.size / 1024)} Ko ·{" "}
                 {new Date(d.created_at).toLocaleDateString("fr-CA")}
@@ -159,6 +154,29 @@ export function DocumentsPanel({
           </div>
         ))}
       </div>
+      {preview && (
+        <div className="document-preview">
+          <div className="document-preview-heading">
+            <strong>Aperçu : {preview.filename}</strong>
+            <button type="button" onClick={() => setPreviewId(null)}>
+              Fermer l’aperçu
+            </button>
+          </div>
+          {preview.content_type === "application/pdf" ? (
+            <iframe
+              title={`Aperçu de ${preview.filename}`}
+              src={`/api/documents/${preview.id}/file`}
+            />
+          ) : preview.content_type.startsWith("image/") ? (
+            <img
+              src={`/api/documents/${preview.id}/file`}
+              alt={`Aperçu de ${preview.filename}`}
+            />
+          ) : (
+            <p>Ce format ne peut pas être affiché en aperçu.</p>
+          )}
+        </div>
+      )}
       {!transaction.documents.length && (
         <p className="note">Aucun justificatif joint pour le moment.</p>
       )}

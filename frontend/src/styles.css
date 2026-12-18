@@ -1301,13 +1301,41 @@ textarea {
 .document > svg {
   color: #849d8b;
 }
-.document a:not(.icon-button) {
+.document-preview-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--green);
+  cursor: pointer;
+  text-align: left;
   overflow-wrap: anywhere;
-  display: inline;
   line-height: 1.6;
 }
-.document a svg {
-  margin-left: 4px;
+.document-preview-button:hover {
+  text-decoration: underline;
+}
+.document-preview {
+  margin-top: 20px;
+}
+.document-preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.document-preview iframe {
+  width: 100%;
+  height: min(65vh, 700px);
+  border: 1px solid var(--border);
+}
+.document-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 65vh;
+  margin: auto;
+  object-fit: contain;
 }
 .document small {
   font-size: 9px;
