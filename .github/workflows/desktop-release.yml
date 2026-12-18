@@ -42,14 +42,14 @@ jobs:
         run: |
           npm run build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --test electron/squirrel-events.test.cjs
+          node --test electron/desktop-server.test.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run build:desktop-backend
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npx electron-forge package
+          npx electron-builder --config electron-builder.config.cjs --win --publish never
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:ELECTRON_RUN_AS_NODE = '1'
-          & ./out/Compta-win32-x64/Compta.exe --test ./out/Compta-win32-x64/resources/app.asar/electron/desktop-server.test.cjs
+          & ./out/win-unpacked/Compta.exe --test ./out/win-unpacked/resources/app.asar/electron/desktop-server.test.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Remove-Item Env:ELECTRON_RUN_AS_NODE
 

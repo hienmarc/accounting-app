@@ -13,17 +13,17 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 3000 --strictPort",
     "desktop:dev": "concurrently -k -s first \"npm run dev\" \"wait-on http://127.0.0.1:3000 && electron electron/main.cjs\"",
-    "check:desktop-node": "node -e \"if (process.versions.node.split('.')[0] !== '22') { console.error('Use Node.js 22 for Electron Forge packaging.'); process.exit(1); }\"",
+    "check:desktop-node": "node -e \"if (process.versions.node.split('.')[0] !== '22') { console.error('Use Node.js 22 for Electron Builder packaging.'); process.exit(1); }\"",
     "build:desktop-backend": "python ../scripts/build_backend.py",
-    "desktop:make": "npm run check:desktop-node && npm run build && npm run build:desktop-backend && electron-forge make",
-    "desktop:publish": "npm run check:desktop-node && npm run build && npm run build:desktop-backend && electron-forge publish",
+    "desktop:make": "npm run check:desktop-node && npm run build && npm run build:desktop-backend && electron-builder --config electron-builder.config.cjs --publish never",
+    "desktop:publish": "npm run check:desktop-node && npm run build && npm run build:desktop-backend && electron-builder --config electron-builder.config.cjs --win --publish always",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host 127.0.0.1 --port 3000",
     "test:e2e": "playwright test",
-    "test:desktop": "npm run build && node --test electron/desktop-server.test.cjs electron/squirrel-events.test.cjs",
-    "format": "prettier --write src vite.config.ts playwright.config.ts forge.config.cjs electron e2e",
-    "format:check": "prettier --check src vite.config.ts playwright.config.ts forge.config.cjs electron e2e"
+    "test:desktop": "npm run build && node --test electron/desktop-server.test.cjs",
+    "format": "prettier --write src vite.config.ts playwright.config.ts electron-builder.config.cjs electron e2e",
+    "format:check": "prettier --check src vite.config.ts playwright.config.ts electron-builder.config.cjs electron e2e"
   },
   "dependencies": {
     "@tanstack/charts": "1.5.1",
@@ -32,13 +32,9 @@
     "lucide-react": "0.468.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "update-electron-app": "^3.3.0"
+    "electron-updater": "^6.6.2"
   },
   "devDependencies": {
-    "@electron-forge/cli": "^7.11.2",
-    "@electron-forge/maker-squirrel": "^7.11.2",
-    "@electron-forge/maker-zip": "^7.11.2",
-    "@electron-forge/publisher-github": "^7.11.2",
     "@electron/notarize": "^3.1.2",
     "@playwright/test": "1.66.0",
     "@types/node": "22.20.8",
@@ -47,6 +43,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "concurrently": "^10.1.0",
     "electron": "^40.10.6",
+    "electron-builder": "^26.0.12",
     "prettier": "3.10.3",
     "typescript": "5.9.3",
     "vite": "8.4.4",

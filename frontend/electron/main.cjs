@@ -1,25 +1,18 @@
 const { app, BrowserWindow, dialog, shell } = require("electron");
-const { updateElectronApp } = require("update-electron-app");
+const { autoUpdater } = require("electron-updater");
 const { spawn } = require("node:child_process");
 const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
 const { createDesktopServer } = require("./desktop-server.cjs");
-const { handleSquirrelEvent } = require("./squirrel-events.cjs");
 
 let backendProcess;
 let desktopServer;
 let quitting = false;
 let appUrl;
 
-app.setAppUserModelId("com.squirrel.Compta.Compta");
-const isSquirrelEvent = handleSquirrelEvent({
-  argv: process.argv,
-  execPath: process.execPath,
-  quit: () => app.quit(),
-});
-const ownsSingleInstanceLock =
-  !isSquirrelEvent && app.requestSingleInstanceLock();
+app.setAppUserModelId("ca.compta.app");
+const ownsSingleInstanceLock = app.requestSingleInstanceLock();
 
 function findFreePort() {
   return new Promise((resolve, reject) => {
@@ -157,7 +150,16 @@ async function startApplication() {
         desktopServer.listen(0, "127.0.0.1", resolve);
       });
       appUrl = `http://127.0.0.1:${desktopServer.address().port}`;
-      if (process.platform === "win32") updateElectronApp();
+      if (process.platform === "win32") {
+        autoUpdater.on("error", (error) =>
+          console.error("Unable to check for application updates:", error),
+        );
+        autoUpdater
+          .checkForUpdatesAndNotify()
+          .catch((error) =>
+            console.error("Unable to check for application updates:", error),
+          );
+      }
     } else {
       appUrl = "http://127.0.0.1:3000";
     }
@@ -173,9 +175,7 @@ async function startApplication() {
   }
 }
 
-if (isSquirrelEvent) {
-  // Squirrel events quit after their shortcut operation completes.
-} else if (!ownsSingleInstanceLock) {
+if (!ownsSingleInstanceLock) {
   app.quit();
 } else {
   app.on("second-instance", () => {
