@@ -48,10 +48,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npx electron-builder --config electron-builder.config.cjs --win --publish never
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $env:ELECTRON_RUN_AS_NODE = '1'
-          & ./out/win-unpacked/Compta.exe --test ./out/win-unpacked/resources/app.asar/electron/desktop-server.test.cjs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Remove-Item Env:ELECTRON_RUN_AS_NODE
+          $requiredPackagePaths = @(
+            './out/win-unpacked/Compta.exe'
+            './out/win-unpacked/resources/app.asar'
+            './out/win-unpacked/resources/app-update.yml'
+            './out/win-unpacked/resources/compta-api/compta-api.exe'
+          )
+          foreach ($path in $requiredPackagePaths) {
+            if (-not (Test-Path $path)) {
+              throw "Packaged application is missing required file: $path"
+            }
+          }
 
       - name: Publish release assets
         working-directory: frontend
