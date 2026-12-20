@@ -42,7 +42,7 @@ def plan_import(repo, company_id, kind, content, account_mappings=None):
         source = source_identifier(row.card_label, kind)
         if not source:
             raise ImportProblem(
-                "Ce relevé ne fournit pas de numéro de compte et de sous-compte exploitable. Choisissez le format « Relevé de compte chèques » comportant ces identifiants."
+                "Ce relevé ne fournit pas de numéro de compte et de sous-compte exploitable. Choisissez le format « Relevé de compte bancaire » comportant ces identifiants."
             )
         groups[source].append(row)
     accounts = repo.accounts(company_id)

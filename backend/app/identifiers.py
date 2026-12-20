@@ -11,7 +11,7 @@ def normalize_identifiers(value: str, kind: str) -> str:
         value = value.upper()
         if not re.fullmatch(r"[0-9]+-[A-Z0-9]+", value):
             raise ValueError(
-                "Identifiant chèques attendu : numéro-souscompte, par exemple 345243-EOP."
+                "Identifiant bancaire attendu : numéro-souscompte, par exemple 345243-EOP."
             )
         return value
     values = re.split(r"[,;\s]+", value)

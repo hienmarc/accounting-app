@@ -25,14 +25,14 @@ const steps = [
     Icon: Landmark,
     title: "Ajouter les comptes",
     description:
-      "Ouvrez l’entreprise et ajoutez ses comptes. Créez par exemple « Opérations » en compte chèques avec l’identifiant 01234567-EOP, puis « Visa affaires » en carte de crédit avec les quatre derniers chiffres 8000. Gardez les zéros initiaux des identifiants bancaires.",
+      "Ouvrez l’entreprise et ajoutez ses comptes. Créez par exemple « Opérations » en compte bancaire avec l’identifiant 01234567-EOP, puis « Visa affaires » en carte de crédit avec les quatre derniers chiffres 8000. Gardez les zéros initiaux des identifiants bancaires.",
   },
   {
     number: "03",
     Icon: ArrowDownToLine,
     title: "Importer les relevés",
     description:
-      "Choisissez Importer un relevé, le type correspondant et le fichier CSV. Un relevé de chèques peut contenir plusieurs sous-comptes : vérifiez leur association aux comptes de l’entreprise. Pour une carte, sélectionnez un compte de crédit. Affichez l’aperçu avant de continuer.",
+      "Choisissez Importer un relevé, le type correspondant et le fichier CSV. Un relevé bancaire peut contenir plusieurs sous-comptes : vérifiez leur association aux comptes de l’entreprise. Pour une carte, sélectionnez un compte de crédit. Affichez l’aperçu avant de continuer.",
   },
   {
     number: "04",
@@ -77,7 +77,7 @@ function HelpPage() {
         <CheckCircle2 size={21} />
         <p>
           Exemple : créez <strong>Atelier Boréal inc.</strong>, ajoutez ses
-          comptes chèques et carte, importez leurs relevés CSV, vérifiez les
+          comptes bancaires et carte, importez leurs relevés CSV, vérifiez les
           transactions, puis exportez le tout dans un classeur Excel.
         </p>
       </section>

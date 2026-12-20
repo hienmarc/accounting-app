@@ -163,7 +163,7 @@ def parse_csv(content: bytes, account_kind: str):
             elif len(row) >= 14 and row[1].strip() and row[2].strip():
                 if account_kind != "checking":
                     raise ImportError(
-                        "Ce relevé de compte chèques doit être importé dans un compte de type chèques."
+                        "Ce relevé de compte bancaire doit être importé dans un compte de type bancaire."
                     )
                 if not row[0].strip():
                     raise ImportError("Titulaire du compte manquant")

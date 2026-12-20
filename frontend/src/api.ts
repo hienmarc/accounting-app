@@ -81,6 +81,7 @@ export type Preview = {
   filename: string;
   already_imported: boolean;
   cards: string[];
+  unmatched_cards: string[];
   source_accounts: string[];
   transactions: ImportTransaction[];
 };
@@ -208,7 +209,11 @@ export type BulkImportGroup = {
   status: "ready" | "unmatched" | "ambiguous" | "already_imported";
   transactions: ImportTransaction[];
 };
-export type BulkImportPreview = { filename: string; groups: BulkImportGroup[] };
+export type BulkImportPreview = {
+  filename: string;
+  groups: BulkImportGroup[];
+  unmatched_cards?: string[];
+};
 export type BulkImportResult = {
   imports: { id: string; account_id: string; transaction_count: number }[];
   account_count: number;

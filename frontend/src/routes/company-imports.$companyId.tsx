@@ -109,6 +109,7 @@ function CompanyImportPage() {
         );
         next = {
           filename: simple.filename,
+          unmatched_cards: simple.unmatched_cards,
           groups: [
             {
               source_identifier: "credit-card",
@@ -146,10 +147,7 @@ function CompanyImportPage() {
       "account_mappings",
       JSON.stringify(
         Object.fromEntries(
-          preview.groups.map((g) => [
-            g.source_identifier,
-            g.account?.id || "",
-          ]),
+          preview.groups.map((g) => [g.source_identifier, g.account?.id || ""]),
         ),
       ),
     );
@@ -199,10 +197,7 @@ function CompanyImportPage() {
     if (!file || !preview) return;
     const mappings = {
       ...Object.fromEntries(
-        preview.groups.map((g) => [
-          g.source_identifier,
-          g.account?.id || "",
-        ]),
+        preview.groups.map((g) => [g.source_identifier, g.account?.id || ""]),
       ),
       ...accountMappings,
       [source]: accountId,
@@ -276,11 +271,11 @@ function CompanyImportPage() {
           <div className="eyebrow">IMPORT BANCAIRE</div>
           <h1>
             Importer un relevé
-            <HelpTip text="Choisissez le type de relevé et le fichier CSV, puis vérifiez l’aperçu. Les relevés chèques peuvent contenir plusieurs sous-comptes; pour une carte, sélectionnez le compte de destination." />
+            <HelpTip text="Choisissez le type de relevé et le fichier CSV, puis vérifiez l’aperçu. Les relevés bancaires peuvent contenir plusieurs sous-comptes; pour une carte, sélectionnez le compte de destination." />
           </h1>
           <p>
             {kind === "checking"
-              ? "Importez un relevé chèques et vérifiez les comptes associés à chaque sous-compte."
+              ? "Importez un relevé bancaire et vérifiez les comptes associés à chaque sous-compte."
               : "Importez les transactions de votre carte dans le compte de crédit choisi."}
           </p>
         </div>
@@ -302,7 +297,7 @@ function CompanyImportPage() {
                   reset();
                 }}
               >
-                <option value="checking">Relevé de compte chèques</option>
+                <option value="checking">Relevé de compte bancaire</option>
                 <option value="credit_card">
                   Carte de crédit — import simple
                 </option>
@@ -346,7 +341,7 @@ function CompanyImportPage() {
           </div>
           <p className="helper">
             {kind === "checking"
-              ? "Les sous-comptes détectés sont associés aux comptes chèques de l’entreprise. Vérifiez ou modifiez chaque association dans l’aperçu."
+              ? "Les sous-comptes détectés sont associés aux comptes bancaires de l’entreprise. Vérifiez ou modifiez chaque association dans l’aperçu."
               : "Choisissez le compte de crédit qui recevra les transactions."}{" "}
             Les règles proposent les catégories ; la catégorie de secours
             s’applique si aucune règle ne correspond.{" "}
@@ -357,7 +352,7 @@ function CompanyImportPage() {
             <strong>{file?.name || "Choisir un relevé CSV"}</strong>
             <span>
               {kind === "checking"
-                ? "Un fichier peut alimenter plusieurs comptes chèques."
+                ? "Un fichier peut alimenter plusieurs comptes bancaires."
                 : "Le fichier sera importé dans la carte de crédit sélectionnée."}
             </span>
             <input
@@ -379,9 +374,7 @@ function CompanyImportPage() {
           <button
             className="button"
             disabled={
-              !file ||
-              busy ||
-              (kind === "credit_card" && !creditAccount)
+              !file || busy || (kind === "credit_card" && !creditAccount)
             }
           >
             {busy
@@ -438,6 +431,17 @@ function CompanyImportPage() {
                 </p>
               </div>
             </div>
+            {!!preview.unmatched_cards?.length && (
+              <div className="warning" role="alert">
+                <AlertTriangle size={18} />
+                <p>
+                  Les numéros suivants du relevé ne correspondent pas aux
+                  identifiants de la carte sélectionnée :{" "}
+                  {preview.unmatched_cards.join(", ")}. Vérifiez le compte de
+                  destination avant d’importer.
+                </p>
+              </div>
+            )}
             {preview.groups.some((g) => g.status !== "ready") && (
               <div className="warning">
                 <AlertTriangle size={18} />

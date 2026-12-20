@@ -763,12 +763,18 @@ def create_app(settings: Settings | None = None):
             )
             seen.add(row.fingerprint)
         cards = sorted({r.card_label for r in rows if r.card_label})
+        identifiers = set(identifier_list(account.identifiers, account.kind))
+        unmatched_cards = [
+            card for card in cards
+            if source_identifier(card, account.kind) not in identifiers
+        ] if account.kind == "credit_card" and identifiers else []
         return {
             "filename": safe_filename(file.filename),
             "already_imported": bool(
                 repo.imported_file(id, hashlib.sha256(content).hexdigest())
             ),
             "cards": cards if account.kind == "credit_card" else [],
+            "unmatched_cards": unmatched_cards,
             "source_accounts": cards if account.kind == "checking" else [],
             "transactions": public,
         }
@@ -812,7 +818,8 @@ def create_app(settings: Settings | None = None):
                 )
         identifiers = set(identifier_list(account.identifiers, account.kind))
         if (
-            identifiers
+            account.kind == "checking"
+            and identifiers
             and any(
                 source_identifier(row.card_label, account.kind) not in identifiers
                 for row in rows

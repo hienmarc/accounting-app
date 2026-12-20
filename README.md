@@ -61,8 +61,8 @@ avertissement Gatekeeper.
 
 ## Parcours
 
-1. Créer une entreprise (nom, devise, notes), puis ses comptes avec leurs identifiants : numéro-souscompte pour les chèques, quatre derniers chiffres pour les cartes.
-2. Depuis le dashboard ou un compte, choisir **Importer un relevé**, puis le type : **Relevé de compte chèques** (répartition des sous-comptes) ou **Carte de crédit — import simple** (un compte de crédit).
+1. Créer une entreprise (nom, devise, notes), puis ses comptes avec leurs identifiants : numéro-souscompte pour les comptes bancaires, quatre derniers chiffres pour les cartes.
+2. Depuis le dashboard ou un compte, choisir **Importer un relevé**, puis le type : **Relevé de compte bancaire** (répartition des sous-comptes) ou **Carte de crédit — import simple** (un compte de crédit).
 3. Charger un CSV, vérifier les affectations automatiques aux comptes, corriger les catégories proposées et confirmer. Les dépenses sans catégorie demandent une confirmation supplémentaire.
 4. Ouvrir une transaction pour modifier sa nature, sa catégorie et ses notes.
 5. Joindre un ou plusieurs reçus/factures PDF, JPEG, PNG ou WebP, jusqu’à 20 Mo par fichier.
@@ -83,7 +83,7 @@ CSV sans en-tête : identifiant de carte en colonne 1, date `AAAA/MM/JJ` en colo
 - Autre montant négatif : revenu proposé (par exemple remboursement). Vérifier sa nature après import selon le traitement souhaité.
 - Pour une carte, sélectionner un seul compte de crédit dans le menu commun. Les transactions du fichier sont importées dans ce compte, sans affectation par sous-compte. Plusieurs cartes supplémentaires peuvent partager ce compte ; leurs quatre derniers chiffres peuvent être renseignés comme `8000, 8035`.
 
-### Compte chèques : relevé sans en-tête
+### Compte bancaire : relevé sans en-tête
 
 Le format fourni est accepté directement : numéro de compte en colonne 2, sous-compte (EOP, ET1…) en colonne 3, date en colonne 4, description en colonne 6, débit en colonne 8 et crédit en colonne 9. La colonne 14 est un solde bancaire, conservé dans les cellules originales mais jamais importé comme montant de transaction.
 
@@ -109,7 +109,7 @@ date,description,debit,credit
 
 Séparateurs : virgule, point-virgule ou tabulation. Dates : `AAAA-MM-JJ`, `AAAA/MM/JJ`, `JJ/MM/AAAA` (pas de détection ambiguë MM/JJ). Montants décimaux à deux chiffres maximum. Virgule décimale acceptée avec CSV à point-virgule ou champ entre guillemets.
 
-Pour un compte chèques, un montant signé positif représente une entrée. Pour une carte, il représente un achat. Les colonnes débit/crédit suivent ces mêmes conventions. Les autres transferts d’un compte chèques doivent être reclassés manuellement si leur description ne permet pas de les reconnaître.
+Pour un compte bancaire, un montant signé positif représente une entrée. Pour une carte, il représente un achat. Les colonnes débit/crédit suivent ces mêmes conventions. Les autres transferts d’un compte bancaire doivent être reclassés manuellement si leur description ne permet pas de les reconnaître.
 
 Le même fichier est bloqué dans le même compte grâce à son empreinte SHA-256. Les transactions similaires entre deux fichiers sont signalées, et leur conservation exige une confirmation. Les répétitions internes à un relevé sont signalées et conservées, car deux achats identiques peuvent être légitimes. Un maximum de 10 000 lignes est accepté par import.
 
@@ -237,7 +237,7 @@ Usage local sans authentification : démarrage sur l’interface loopback unique
 
 ## Transferts associés
 
-Les natures disponibles sont revenu, dépense et transfert. Dans la fiche d’un transfert, la section « Association du transfert » propose les opérations de même montant, de sens opposé, déjà classées comme transferts et présentes dans un autre compte actif de la même entreprise. La suggestion privilégie les dates proches, sans association automatique. Un paiement sortant du compte chèques peut ainsi être lié au paiement entrant sur la carte de crédit, même si les deux montants bancaires bruts sont négatifs : le sens est interprété selon le type de compte.
+Les natures disponibles sont revenu, dépense et transfert. Dans la fiche d’un transfert, la section « Association du transfert » propose les opérations de même montant, de sens opposé, déjà classées comme transferts et présentes dans un autre compte actif de la même entreprise. La suggestion privilégie les dates proches, sans association automatique. Un paiement sortant du compte bancaire peut ainsi être lié au paiement entrant sur la carte de crédit, même si les deux montants bancaires bruts sont négatifs : le sens est interprété selon le type de compte.
 
 L’association conserve les deux transactions et leurs documents. Chaque transaction ne peut appartenir qu’à une liaison. Elle reste exclue des revenus et dépenses. La liaison est consultable et peut être retirée depuis l’une ou l’autre transaction. Dissocier les transactions ne les supprime pas. Il faut dissocier un transfert avant de changer sa nature ou d’annuler son import. Les transferts entre entreprises et les montants différents (frais, change, paiements fractionnés) ne sont pas associés dans ce MVP.
 
@@ -250,7 +250,7 @@ Les dépenses sans catégorie sont regroupées sous « Sans catégorie ». Au-de
 
 ## Identifiants et navigation
 
-Les formulaires demandent un identifiant : `345243-EOP` pour un compte chèques, `1234` pour une carte. Plusieurs cartes supplémentaires du même compte peuvent être saisies comme `1234, 5678`. Les sous-comptes sont normalisés en majuscules. Un identifiant ne peut être partagé par deux comptes de même type dans la même entreprise. Les anciennes fiches sans identifiant ou avec un ancien libellé libre doivent être corrigées avant l’affectation automatique ; aucun identifiant n’est inventé.
+Les formulaires demandent un identifiant : `345243-EOP` pour un compte bancaire, `1234` pour une carte. Plusieurs cartes supplémentaires du même compte peuvent être saisies comme `1234, 5678`. Les sous-comptes sont normalisés en majuscules. Un identifiant ne peut être partagé par deux comptes de même type dans la même entreprise. Les anciennes fiches sans identifiant ou avec un ancien libellé libre doivent être corrigées avant l’affectation automatique ; aucun identifiant n’est inventé.
 
 La barre latérale déplie les comptes de l’entreprise active. Elle reconnaît l’entreprise depuis son dashboard, un compte, une transaction ou un écran d’import, et met en évidence le compte en cours.
 
@@ -273,4 +273,4 @@ Si des dépenses sélectionnées restent sans catégorie, le bouton d’import o
 
 L’import multi-comptes valide les affectations côté serveur et enregistre l’ensemble du lot dans une seule transaction de base de données. Une erreur annule tous les comptes sélectionnés et retire les copies de relevés créées par cette tentative.
 
-Un seul menu « Importer un relevé » est proposé depuis l’entreprise et les comptes. « Relevé de compte chèques » utilise les identifiants compte-souscompte et permet plusieurs destinations chèques. « Carte de crédit — import simple » demande un seul compte de crédit, et accepte le format carte fourni ou un CSV simple. Les anciens liens d’import de compte redirigent vers ce menu commun. Les destinations sont filtrées par type ; le backend vérifie aussi le type déclaré, le type du compte et le format bancaire reconnu avant toute écriture.
+Un seul menu « Importer un relevé » est proposé depuis l’entreprise et les comptes. « Relevé de compte bancaire » utilise les identifiants compte-souscompte et permet plusieurs destinations bancaires. « Carte de crédit — import simple » demande un seul compte de crédit, et accepte le format carte fourni ou un CSV simple. Les anciens liens d’import de compte redirigent vers ce menu commun. Les destinations sont filtrées par type ; le backend vérifie aussi le type déclaré, le type du compte et le format bancaire reconnu avant toute écriture.

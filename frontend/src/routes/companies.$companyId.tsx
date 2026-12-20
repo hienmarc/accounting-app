@@ -355,7 +355,7 @@ function CompanyPage() {
               </div>
             ) : (
               <Empty title="Ajoutez votre premier compte">
-                Compte chèques ou carte de crédit : chaque relevé sera rattaché
+                Compte bancaire ou carte de crédit : chaque relevé sera rattaché
                 au compte que vous choisissez.
               </Empty>
             )}

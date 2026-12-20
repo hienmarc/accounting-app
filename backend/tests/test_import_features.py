@@ -17,6 +17,27 @@ def post_bulk(c, company, content, sources, **kwargs):
     )
 
 
+def test_card_identifier_mismatch_warns_without_blocking_import(setup):
+    c, _, card, _ = setup
+    response = c.put(
+        f"/api/accounts/{card['id']}",
+        json={"name": "Visa", "kind": "credit_card", "identifiers": "8000"},
+    )
+    assert response.status_code == 200
+    preview = c.post(
+        f"/api/accounts/{card['id']}/imports/preview?kind=credit_card",
+        files={"file": ("r.csv", card_csv())},
+    )
+    assert preview.status_code == 200
+    assert preview.json()["unmatched_cards"] == ["VISA 8035"]
+    imported = c.post(
+        f"/api/accounts/{card['id']}/imports?kind=credit_card&allow_uncategorized=true",
+        files={"file": ("r.csv", card_csv())},
+    )
+    assert imported.status_code == 201, imported.text
+    assert imported.json()["transaction_count"] == 3
+
+
 def test_identifiers_and_multi_account_import(setup):
     c, company, _, _ = setup
     accounts = []

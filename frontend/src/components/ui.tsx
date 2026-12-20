@@ -330,7 +330,7 @@ export function AccountForm({
       <label>
         <span className="label-with-help">
           Type de compte
-          <HelpTip text="Choisissez compte chèques pour les relevés bancaires ou carte de crédit pour les relevés de carte. Le type est verrouillé après le premier import." />
+          <HelpTip text="Choisissez compte bancaire pour les relevés bancaires ou carte de crédit pour les relevés de carte. Le type est verrouillé après le premier import." />
         </span>
         <select
           aria-label="Type de compte"
@@ -338,7 +338,7 @@ export function AccountForm({
           value={accountKind}
           onChange={(e) => setAccountKind(e.target.value as Account["kind"])}
         >
-          <option value="checking">Compte chèques</option>
+          <option value="checking">Compte bancaire</option>
           <option value="credit_card">Carte de crédit</option>
         </select>
       </label>
@@ -347,7 +347,7 @@ export function AccountForm({
           {accountKind === "credit_card"
             ? "Identifiants des cartes"
             : "Identifiant du compte"}
-          <HelpTip text="Chèques : numéro de compte et sous-compte séparés par un tiret, en conservant les zéros initiaux. Carte : les quatre derniers chiffres; plusieurs cartes peuvent être séparées par une virgule." />
+          <HelpTip text="Compte bancaire : numéro de compte et sous-compte séparés par un tiret, en conservant les zéros initiaux. Carte : les quatre derniers chiffres; plusieurs cartes peuvent être séparées par une virgule." />
         </span>
         <input
           aria-label={
@@ -395,7 +395,7 @@ export function AccountCard({ account }: { account: Account }) {
         <span className="eyebrow">
           {account.kind === "credit_card"
             ? "CARTE DE CRÉDIT"
-            : "COMPTE CHÈQUES"}
+            : "COMPTE BANCAIRE"}
         </span>
         <h3>{account.name}</h3>
         <p>{account.identifiers || "Aucun identifiant ajouté"}</p>

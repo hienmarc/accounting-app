@@ -154,7 +154,7 @@ function AccountPage() {
       <div className="page-heading">
         <div>
           <div className="eyebrow">
-            {a?.kind === "credit_card" ? "CARTE DE CRÉDIT" : "COMPTE CHÈQUES"}
+            {a?.kind === "credit_card" ? "CARTE DE CRÉDIT" : "COMPTE BANCAIRE"}
           </div>
           <h1>{a?.name || "Votre compte"}</h1>
           <p>
