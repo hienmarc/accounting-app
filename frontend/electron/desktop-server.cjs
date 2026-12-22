@@ -1,3 +1,4 @@
+const { once } = require("node:events");
 const { createServer } = require("node:http");
 const { createReadStream } = require("node:fs");
 const fs = require("node:fs/promises");
@@ -154,4 +155,14 @@ function createDesktopServer({ appUiDir, backendPort }) {
   });
 }
 
-module.exports = { createDesktopServer };
+// Keep the same localStorage origin across launches when possible.
+async function listenDesktop(server, port = 43872) {
+  try {
+    await once(server.listen(port, "127.0.0.1"), "listening");
+  } catch (error) {
+    if (error.code !== "EADDRINUSE" && error.code !== "EACCES") throw error;
+    await once(server.listen(0, "127.0.0.1"), "listening");
+  }
+}
+
+module.exports = { createDesktopServer, listenDesktop };

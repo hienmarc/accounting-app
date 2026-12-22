@@ -134,12 +134,18 @@ test("la popup précède le téléchargement et peut être annulée", async ({
   await expect(reopened).toHaveCount(0);
 });
 
-test("le modèle personnalisé choisi est utilisé pour l’export", async ({
+test("les paramètres du dernier export réussi survivent au rechargement et à une annulation", async ({
   page,
 }) => {
   const requests = await mockDownload(page);
   await page.goto("/");
   const dialog = await open(page);
+  await dialog
+    .getByLabel("Entreprise", { exact: true })
+    .selectOption(company.id);
+  await dialog.getByLabel("Période", { exact: true }).selectOption("year");
+  await dialog.getByLabel("Année").fill("2023");
+  await dialog.getByRole("checkbox", { name: "Visa" }).uncheck();
   await dialog
     .getByLabel("Modèle Excel", { exact: true })
     .selectOption("custom-template");
@@ -149,6 +155,27 @@ test("le modèle personnalisé choisi est utilisé pour l’export", async ({
     .click();
   await download;
   expect(requests[0].searchParams.get("template_id")).toBe("custom-template");
+  await page.reload();
+  const restored = await open(page);
+  await expect(
+    restored.getByLabel("Modèle Excel", { exact: true }),
+  ).toHaveValue("custom-template");
+  await expect(restored.getByLabel("Entreprise", { exact: true })).toHaveValue(
+    company.id,
+  );
+  await expect(restored.getByLabel("Année")).toHaveValue("2023");
+  await expect(
+    restored.getByRole("checkbox", { name: "Visa" }),
+  ).not.toBeChecked();
+  await restored.getByLabel("Année").fill("2024");
+  await restored.getByRole("button", { name: "Annuler" }).click();
+  const again = await open(page);
+  const second = page.waitForEvent("download");
+  await again
+    .getByRole("button", { name: "Télécharger l’archive ZIP" })
+    .click();
+  await second;
+  expect(requests[1].search).toBe(requests[0].search);
 });
 
 test("période mensuelle et plage appliquée du dashboard préremplies", async ({
@@ -251,8 +278,13 @@ test("compte courant précoché et paramètres de comptes modifiables", async ({
   const reopened = await open(page);
   await expect(
     reopened.getByRole("checkbox", { name: "Chèques", exact: true }),
+  ).not.toBeChecked();
+  await expect(
+    reopened.getByRole("checkbox", { name: "Visa", exact: true }),
   ).toBeChecked();
-  await reopened.getByRole("checkbox", { name: "Visa", exact: true }).check();
+  await reopened
+    .getByRole("checkbox", { name: "Chèques", exact: true })
+    .check();
   const multiple = page.waitForEvent("download");
   await reopened
     .getByRole("button", { name: "Télécharger l’archive ZIP", exact: true })

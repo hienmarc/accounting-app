@@ -22,6 +22,65 @@ const monthEnd = (month: string) =>
     0,
   ).toLocaleDateString("sv-SE");
 
+// Separate global exports from those opened for a company or account.
+function preferenceKey(initial: ExportDefaults) {
+  return `compta.excel.v1:${initial.companyId ?? ""}:${initial.accountId ?? ""}`;
+}
+
+function viewPeriod({ mode, month, start, end }: ExportDefaults) {
+  return JSON.stringify([mode, month, start, end]);
+}
+
+type Period = Omit<ExportView, "path"> & { year?: string };
+
+function readPreferences(initial: ExportDefaults) {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(preferenceKey(initial)) ?? "null",
+    );
+    if (typeof saved?.query !== "string") return;
+    const params = new URLSearchParams(saved.query);
+    const accounts = params.getAll("account_ids");
+    const month = params.get("month");
+    const year = params.get("year");
+    const start = params.get("start_date");
+    const end = params.get("end_date");
+    // A newly applied dashboard filter takes precedence over the last export.
+    const period: Period =
+      saved.view !== viewPeriod(initial)
+        ? initial
+        : month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+          ? { mode: "month", month }
+          : year && Number(year) >= 1900 && Number(year) <= 9998
+            ? { mode: "year", year }
+            : start && end && start <= end
+              ? { mode: "range", start, end }
+              : { mode: "all" };
+    return {
+      companyId: params.get("company_id") ?? "",
+      templateId: params.get("template_id") ?? "",
+      selected: accounts.length ? accounts : null,
+      period,
+    };
+  } catch {
+    return;
+  }
+}
+
+function savePreferences(initial: ExportDefaults, params: URLSearchParams) {
+  try {
+    localStorage.setItem(
+      preferenceKey(initial),
+      JSON.stringify({
+        view: viewPeriod(initial),
+        query: params.toString(),
+      }),
+    );
+  } catch {
+    // Storage may be disabled or full. The download has already started.
+  }
+}
+
 export function ExportDialog({
   initial,
   onClose,
@@ -35,18 +94,32 @@ export function ExportDialog({
     error: templateError,
     reload: reloadTemplates,
   } = useApi<ExcelTemplateLibrary>("/export/templates");
-  const [companyId, setCompanyId] = useState(initial.companyId || "");
-  const [templateId, setTemplateId] = useState("");
-  const [mode, setMode] = useState<ExportPeriodMode>(initial.mode);
-  const [month, setMonth] = useState(initial.month || currentMonth());
-  const [year, setYear] = useState(
-    (initial.month || currentMonth()).slice(0, 4),
+  const [saved] = useState(() => readPreferences(initial));
+  const period: Period = saved?.period ?? initial;
+  const [companyChoice, setCompanyId] = useState(
+    saved?.companyId ?? initial.companyId ?? "",
   );
-  const [start, setStart] = useState(initial.start || `${month}-01`);
-  const [end, setEnd] = useState(initial.end || monthEnd(month));
+  const [templateChoice, setTemplateId] = useState(saved?.templateId ?? "");
+  const missingCompany =
+    companyChoice &&
+    data &&
+    !data.companies.some((c) => c.id === companyChoice);
+  const companyId = missingCompany ? (initial.companyId ?? "") : companyChoice;
+  const templateId = templateLibrary?.templates.some(
+    (t) => t.id === templateChoice,
+  )
+    ? templateChoice
+    : "";
+  const [mode, setMode] = useState<ExportPeriodMode>(period.mode);
+  const [month, setMonth] = useState(
+    period.month || initial.month || currentMonth(),
+  );
+  const [year, setYear] = useState(period.year ?? month.slice(0, 4));
+  const [start, setStart] = useState(period.start || `${month}-01`);
+  const [end, setEnd] = useState(period.end || monthEnd(month));
   // null means all eligible accounts, including those loaded after opening.
   const [selected, setSelected] = useState<string[] | null>(
-    initial.accountId ? [initial.accountId] : null,
+    saved ? saved.selected : initial.accountId ? [initial.accountId] : null,
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -54,7 +127,9 @@ export function ExportDialog({
   const accounts = (data?.accounts || []).filter(
     (a) => !companyId || a.company_id === companyId,
   );
-  const chosen = selected ?? accounts.map((a) => a.id);
+  const chosen = accounts
+    .filter((a) => selected === null || selected.includes(a.id))
+    .map((a) => a.id);
   const allChecked =
     accounts.length > 0 && accounts.every((a) => chosen.includes(a.id));
 
@@ -124,6 +199,7 @@ export function ExportDialog({
       document.body.append(link);
       link.click();
       link.remove();
+      savePreferences(initial, params);
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       onClose();
     } catch (error) {
@@ -177,7 +253,8 @@ export function ExportDialog({
                   ))}
                 </select>
                 <span className="helper">
-                  Le modèle choisi servira pour cet export.
+                  Les paramètres seront mémorisés sur cet appareil après
+                  l’export.
                 </span>
               </label>
             )}

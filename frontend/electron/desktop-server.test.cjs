@@ -3,7 +3,7 @@ const { createServer: createHttpServer } = require("node:http");
 const { after, before, test } = require("node:test");
 const path = require("node:path");
 const { readdir, readFile } = require("node:fs/promises");
-const { createDesktopServer } = require("./desktop-server.cjs");
+const { createDesktopServer, listenDesktop } = require("./desktop-server.cjs");
 
 const appUiDir = path.resolve(__dirname, "../dist");
 let backend;
@@ -69,4 +69,18 @@ test("serves built frontend assets", async () => {
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type"), /text\/css/);
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), expected);
+});
+
+test("reuses the desktop origin and falls back when the port is busy", async () => {
+  const server = createHttpServer();
+  try {
+    await listenDesktop(server, desktopPort);
+    const fallback = server.address().port;
+    assert.notEqual(fallback, desktopPort);
+    await new Promise((resolve) => server.close(resolve));
+    await listenDesktop(server, fallback);
+    assert.equal(server.address().port, fallback);
+  } finally {
+    server.close();
+  }
 });

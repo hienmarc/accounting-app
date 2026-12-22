@@ -120,10 +120,15 @@ L’historique permet de télécharger l’original et d’annuler un import. L�
 ### Export Excel
 
 Le bouton **Exporter Excel**, dans la barre supérieure, ouvre une fenêtre de
-paramètres avant le téléchargement. L’entreprise, le compte et la période sont
+paramètres avant le téléchargement. Au premier export, l’entreprise, le compte et la période sont
 préremplis à partir de la vue courante. Les plages de dates du dashboard sont
 reprises après leur application. Sur l’accueil, toutes les entreprises, tous les
 comptes et toutes les dates sont sélectionnés par défaut.
+
+Après un export réussi, Compta mémorise localement le modèle, l’entreprise,
+les comptes et la période. Les choix sont conservés séparément pour l’accueil,
+chaque entreprise et chaque compte. Si la période de la vue a changé depuis
+l’export, elle est prioritaire. Annuler ou échouer ne modifie pas les choix mémorisés.
 
 La fenêtre permet de choisir une entreprise ou toutes les entreprises, plusieurs
 comptes, puis un mois, une année, une plage de dates avec

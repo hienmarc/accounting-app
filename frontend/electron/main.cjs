@@ -4,7 +4,7 @@ const { spawn } = require("node:child_process");
 const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
-const { createDesktopServer } = require("./desktop-server.cjs");
+const { createDesktopServer, listenDesktop } = require("./desktop-server.cjs");
 
 let backendProcess;
 let desktopServer;
@@ -146,10 +146,7 @@ async function startApplication() {
     if (app.isPackaged) {
       const appUiDir = path.join(app.getAppPath(), "dist");
       desktopServer = createDesktopServer({ appUiDir, backendPort });
-      await new Promise((resolve, reject) => {
-        desktopServer.once("error", reject);
-        desktopServer.listen(0, "127.0.0.1", resolve);
-      });
+      await listenDesktop(desktopServer);
       appUrl = `http://127.0.0.1:${desktopServer.address().port}`;
       if (process.platform === "win32") {
         autoUpdater.on("error", (error) =>
