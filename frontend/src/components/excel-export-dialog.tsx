@@ -57,6 +57,7 @@ function readPreferences(initial: ExportDefaults) {
               ? { mode: "range", start, end }
               : { mode: "all" };
     return {
+      excelOnly: params.get("format") === "xlsx",
       companyId: params.get("company_id") ?? "",
       templateId: params.get("template_id") ?? "",
       selected: accounts.length ? accounts : null,
@@ -99,6 +100,7 @@ export function ExportDialog({
   const [companyChoice, setCompanyId] = useState(
     saved?.companyId ?? initial.companyId ?? "",
   );
+  const [excelOnly, setExcelOnly] = useState(saved?.excelOnly ?? false);
   const [templateChoice, setTemplateId] = useState(saved?.templateId ?? "");
   const missingCompany =
     companyChoice &&
@@ -170,6 +172,7 @@ export function ExportDialog({
     setBusy(true);
     try {
       const params = new URLSearchParams();
+      if (excelOnly) params.set("format", "xlsx");
       if (companyId) params.set("company_id", companyId);
       if (templateId) params.set("template_id", templateId);
       if (selected !== null)
@@ -186,7 +189,7 @@ export function ExportDialog({
         throw new Error(
           typeof body?.detail === "string"
             ? body.detail
-            : "Impossible de générer l’archive ZIP. Réessayez.",
+            : "Impossible de générer le fichier. Réessayez.",
         );
       }
       const url = URL.createObjectURL(await response.blob());
@@ -195,7 +198,8 @@ export function ExportDialog({
       link.download =
         response.headers
           .get("Content-Disposition")
-          ?.match(/filename="([^"]+)"/)?.[1] || "Compta_export.zip";
+          ?.match(/filename="([^"]+)"/)?.[1] ||
+        (excelOnly ? "Compta_export.xlsx" : "Compta_export.zip");
       document.body.append(link);
       link.click();
       link.remove();
@@ -206,7 +210,7 @@ export function ExportDialog({
       setError(
         error instanceof Error
           ? error.message
-          : "Impossible de télécharger l’archive ZIP.",
+          : "Impossible de télécharger le fichier.",
       );
     } finally {
       pending.current = false;
@@ -258,10 +262,32 @@ export function ExportDialog({
                 </span>
               </label>
             )}
+            <label>
+              Format de téléchargement
+              <select
+                aria-label="Format de téléchargement"
+                value={excelOnly ? "xlsx" : "zip"}
+                disabled={busy}
+                onChange={(event) =>
+                  setExcelOnly(event.target.value === "xlsx")
+                }
+              >
+                <option value="zip">
+                  Archive ZIP — Excel et justificatifs
+                </option>
+                <option value="xlsx">Excel seul (.xlsx)</option>
+              </select>
+            </label>
             <p className="helper">
-              Le téléchargement inclut le classeur Excel et les justificatifs
-              des transactions sélectionnées dans une archive ZIP.{" "}
-              <HelpTip text="Après extraction, gardez le dossier justificatifs à côté du classeur. Cet export n’est pas une sauvegarde de la base complète." />
+              {excelOnly ? (
+                "Le classeur contient les données sélectionnées sans les fichiers justificatifs."
+              ) : (
+                <>
+                  Après extraction, gardez le dossier justificatifs à côté du
+                  classeur.{" "}
+                  <HelpTip text="L’archive contient le classeur et les justificatifs des transactions sélectionnées. Cet export n’est pas une sauvegarde de la base complète." />
+                </>
+              )}
             </p>
             <label>
               Entreprise
@@ -411,7 +437,11 @@ export function ExportDialog({
             ) : (
               <Download size={16} />
             )}
-            {busy ? "Export en cours…" : "Télécharger l’archive ZIP"}
+            {busy
+              ? "Export en cours…"
+              : excelOnly
+                ? "Télécharger le classeur Excel"
+                : "Télécharger l’archive ZIP"}
           </button>
         </div>
       </form>

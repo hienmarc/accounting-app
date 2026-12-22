@@ -42,7 +42,9 @@ class ExcelTemplateValidationError(ValueError):
     pass
 
 
-def select_export_data(snapshot, company_id, account_ids, start_date, end_date):
+def select_export_data(
+    snapshot, company_id, account_ids, start_date, end_date, *, include_files=True
+):
     """Keep raw rows in scope and avoid dangling import/document/transfer keys."""
     companies = snapshot.get("companies", {}).get("rows", [])
     if company_id is not None and not any(c["id"] == company_id for c in companies):
@@ -96,7 +98,10 @@ def select_export_data(snapshot, company_id, account_ids, start_date, end_date):
         "rows": [
             {
                 "filename": document["filename"],
-                "relative_path": supporting_document_path(index, document["filename"]),
+                "relative_path": (
+                    supporting_document_path(index, document["filename"])
+                    if include_files else ""
+                ),
                 "transaction_id": document["transaction_id"],
             }
             for index, document in enumerate(selected_rows["documents"], 1)
@@ -644,10 +649,11 @@ def monthly_presentation(sheet, first, last, tx_capacity):
 
 
 def fill_template(
-    snapshot, company_id=None, account_ids=None, start_date=None, end_date=None
+    snapshot, company_id=None, account_ids=None, start_date=None, end_date=None,
+    *, include_files=True,
 ):
     snapshot = select_export_data(
-        snapshot, company_id, account_ids, start_date, end_date
+        snapshot, company_id, account_ids, start_date, end_date, include_files=include_files
     )
     companies = snapshot.get("companies", {}).get("rows", [])
     if company_id is None and companies:
@@ -751,7 +757,9 @@ def fill_template(
                     f'HYPERLINK({file_uri}&'
                     f'INDEX(raw_supporting_documents[relative_path],'
                     f'MATCH(B{number},raw_supporting_documents[transaction_id],0)),'
-                    f'{document_count})))',
+                    f'{document_count})))'
+                    if include_files
+                    else f'IF(B{number}="","",{document_count})',
                 )
                 write_formula(
                     row.find(f"x:c[@r='N{number}']", NS),
@@ -855,7 +863,9 @@ def fill_template(
         set_cell(
             guide,
             "C8",
-            "Le ZIP contient les justificatifs sélectionnés dans justificatifs/. Les chemins sont listés dans D_supporting_documents ; la colonne Justificatifs (#) du Journal ouvre le premier fichier de la transaction.",
+            "Le ZIP contient les justificatifs sélectionnés dans justificatifs/. Les chemins sont listés dans D_supporting_documents ; la colonne Justificatifs (#) du Journal ouvre le premier fichier de la transaction."
+            if include_files
+            else "Le Journal indique le nombre de justificatifs. Les fichiers ne sont pas inclus dans cet export Excel.",
         )
         set_cell(
             guide,
@@ -920,11 +930,12 @@ def fill_template(
 
 
 def fill_custom_template(
-    snapshot, content, company_id=None, account_ids=None, start_date=None, end_date=None
+    snapshot, content, company_id=None, account_ids=None, start_date=None, end_date=None,
+    *, include_files=True,
 ):
     validate_template(content)
     snapshot = select_export_data(
-        snapshot, company_id, account_ids, start_date, end_date
+        snapshot, company_id, account_ids, start_date, end_date, include_files=include_files
     )
     if any(len(table["rows"]) + 1 > EXCEL_ROWS for table in snapshot.values()):
         raise ExcelExportError(

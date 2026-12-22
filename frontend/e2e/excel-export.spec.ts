@@ -134,6 +134,38 @@ test("la popup précède le téléchargement et peut être annulée", async ({
   await expect(reopened).toHaveCount(0);
 });
 
+test("Excel seul télécharge un classeur et mémorise le format", async ({
+  page,
+}) => {
+  await page.route("**/api/export/excel?*", async (route) => {
+    expect(new URL(route.request().url()).searchParams.get("format")).toBe(
+      "xlsx",
+    );
+    await route.fulfill({
+      contentType:
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      body: Buffer.from("PK-test-workbook"),
+    });
+  });
+  await page.goto("/");
+  const dialog = await open(page);
+  const format = dialog.getByLabel("Format de téléchargement");
+  await expect(format).toHaveValue("zip");
+  await format.selectOption("xlsx");
+  const download = page.waitForEvent("download");
+  await dialog
+    .getByRole("button", { name: "Télécharger le classeur Excel" })
+    .click();
+  expect((await download).suggestedFilename()).toBe("Compta_export.xlsx");
+  await page.reload();
+  await open(page);
+  await expect(format).toHaveValue("xlsx");
+  await format.selectOption("zip");
+  await expect(
+    dialog.getByRole("button", { name: "Télécharger l’archive ZIP" }),
+  ).toBeEnabled();
+});
+
 test("les paramètres du dernier export réussi survivent au rechargement et à une annulation", async ({
   page,
 }) => {

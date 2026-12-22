@@ -54,7 +54,7 @@ const steps = [
     Icon: ArrowUpFromLine,
     title: "Exporter les données",
     description:
-      "Cliquez sur Exporter Excel dans la barre du haut. Choisissez l’entreprise, les comptes et la période, puis téléchargez l’archive ZIP. Elle contient le classeur et les justificatifs sélectionnés : après extraction, gardez le dossier justificatifs à côté du classeur.",
+      "Cliquez sur Exporter Excel dans la barre du haut. Choisissez l’entreprise, les comptes et la période, puis le format de téléchargement. Excel seul fournit le classeur .xlsx. L’archive ZIP inclut aussi les justificatifs. Après extraction, gardez le dossier justificatifs à côté du classeur.",
   },
 ];
 

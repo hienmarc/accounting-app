@@ -176,6 +176,7 @@ def create_app(settings: Settings | None = None):
         start_date: date | None = None,
         end_date: date | None = None,
         template_id: str | None = None,
+        export_format: Literal["zip", "xlsx"] = Query("zip", alias="format"),
     ):
         if year is not None:
             if month is not None or start_date is not None or end_date is not None:
@@ -194,20 +195,17 @@ def create_app(settings: Settings | None = None):
             )
         try:
             snapshot = export_snapshot(database.engine)
-            selected_snapshot = select_export_data(
-                snapshot,
-                company_id,
-                account_ids,
-                start_date,
-                end_date,
+            options = dict(
+                company_id=company_id,
+                account_ids=account_ids,
+                start_date=start_date,
+                end_date=end_date,
+                include_files=export_format == "zip",
             )
             if template_id is None:
                 excel_content = fill_template(
                     snapshot,
-                    company_id=company_id,
-                    account_ids=account_ids,
-                    start_date=start_date,
-                    end_date=end_date,
+                    **options,
                 )
             else:
                 try:
@@ -217,10 +215,7 @@ def create_app(settings: Settings | None = None):
                 excel_content = fill_custom_template(
                     snapshot,
                     template["path"].read_bytes(),
-                    company_id=company_id,
-                    account_ids=account_ids,
-                    start_date=start_date,
-                    end_date=end_date,
+                    **options,
                 )
         except ExcelSelectionNotFound as error:
             raise HTTPException(404, str(error)) from error
@@ -229,6 +224,20 @@ def create_app(settings: Settings | None = None):
         except ExcelTemplateValidationError as error:
             raise HTTPException(422, str(error)) from error
         export_name = f"Compta_export_{date.today().isoformat()}"
+        headers = {
+            "Content-Disposition": f'attachment; filename="{export_name}.{export_format}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        }
+        if export_format == "xlsx":
+            return Response(
+                excel_content,
+                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                headers=headers,
+            )
+        selected_snapshot = select_export_data(
+            snapshot, company_id, account_ids, start_date, end_date
+        )
         archive = io.BytesIO()
         documents = selected_snapshot.get("documents", {}).get("rows", [])
         manifest = selected_snapshot["supporting_documents"]["rows"]
@@ -246,13 +255,7 @@ def create_app(settings: Settings | None = None):
         return Response(
             archive.getvalue(),
             media_type="application/zip",
-            headers={
-                "Content-Disposition": (
-                    f'attachment; filename="{export_name}.zip"'
-                ),
-                "Cache-Control": "no-store",
-                "X-Content-Type-Options": "nosniff",
-            },
+            headers=headers,
         )
 
     @app.get("/api/export/options")

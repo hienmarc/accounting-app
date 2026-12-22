@@ -125,7 +125,7 @@ préremplis à partir de la vue courante. Les plages de dates du dashboard sont
 reprises après leur application. Sur l’accueil, toutes les entreprises, tous les
 comptes et toutes les dates sont sélectionnés par défaut.
 
-Après un export réussi, Compta mémorise localement le modèle, l’entreprise,
+Après un export réussi, Compta mémorise localement le format, le modèle, l’entreprise,
 les comptes et la période. Les choix sont conservés séparément pour l’accueil,
 chaque entreprise et chaque compte. Si la période de la vue a changé depuis
 l’export, elle est prioritaire. Annuler ou échouer ne modifie pas les choix mémorisés.
@@ -161,7 +161,9 @@ Les montants bruts restent en centimes. Les textes importés sont des chaînes
 littérales, jamais des formules. Les entiers de plus de 15 chiffres sont conservés
 comme texte pour préserver leur précision. Un texte dépassant la limite Excel
 de 32 767 caractères ou contenant un caractère XML interdit bloque l’export
-avec un message explicite. L’export est une archive ZIP qui contient le classeur
+avec un message explicite. Le format **Excel seul** fournit un classeur .xlsx sans fichiers justificatifs.
+Le Journal standard conserve leur nombre sans lien de téléchargement.
+Par défaut, le format **Archive ZIP** contient le classeur
 Excel et les justificatifs des transactions sélectionnées, rangés dans
 `justificatifs/`. L’onglet `D_supporting_documents` associe chaque nom de fichier
 à son chemin relatif et à l’identifiant de transaction ; dans le Journal standard,

@@ -338,6 +338,21 @@ def test_export_reports_missing_selected_document(export_app):
     assert response.json()["detail"] == "Une pièce justificative est absente du stockage."
 
 
+def test_excel_only_filters_without_requiring_document_files(export_app):
+    client, engine = export_app
+    seed(engine)
+    (Path(engine.url.database).parent / "documents/recu.pdf").unlink()
+    response = client.get("/api/export/excel?format=xlsx&account_ids=a0&month=2026-12")
+    _, _, sheets = contents(response)
+    assert response.headers["content-disposition"].endswith('.xlsx"')
+    assert exported_ids(sheets["D_transactions"]) == ["t1", "t2", "t3"]
+    assert values(sheets["D_supporting_documents"])["A2"] == "reçu.pdf"
+    assert not values(sheets["D_supporting_documents"]).get("B2")
+    assert "COUNTIFS" in formula(sheets["Journal"], "M8")
+    assert "HYPERLINK" not in formula(sheets["Journal"], "M8")
+    assert client.get("/api/export/excel?format=pdf").status_code == 422
+
+
 def test_fill_raw_resolves_shared_string_headers():
     sheet = ET.fromstring(
         f'<worksheet xmlns="{NS["x"]}"><sheetData><row r="1">'
@@ -443,6 +458,9 @@ def test_custom_excel_template_upload_validation_and_export(export_app):
 
     response = client.get(f"/api/export/excel?template_id={template['id']}")
     _, _, exported_sheets = contents(response)
+    standalone = client.get(f"/api/export/excel?template_id={template['id']}&format=xlsx")
+    assert standalone.headers["content-disposition"].endswith('.xlsx"')
+    assert set(contents(standalone)[2]) == set(starter_sheets)
     assert set(exported_sheets) == set(starter_sheets)
     assert values(exported_sheets["D_transactions"])["A2"] == "t0"
     assert client.get(f"/api/export/templates/{template['id']}/file").status_code == 200
