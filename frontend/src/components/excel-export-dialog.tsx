@@ -82,6 +82,50 @@ function savePreferences(initial: ExportDefaults, params: URLSearchParams) {
   }
 }
 
+async function exportFile(response: Response, excelOnly: boolean) {
+  const filename = response.headers
+    .get("Content-Disposition")
+    ?.match(/filename="([^"]+)"/)?.[1];
+  const blob = await response.blob();
+  // An older desktop API ignores format=xlsx and always sends a bundle.
+  if (
+    excelOnly &&
+    (blob.type === "application/zip" || filename?.endsWith(".zip"))
+  ) {
+    const { unzip } = await import("fflate");
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    return new Promise<{ blob: Blob; filename: string }>((resolve, reject) => {
+      unzip(
+        bytes,
+        { filter: ({ name }) => /^[^/\\]+\.xlsx$/i.test(name) },
+        (error, files) => {
+          const entries = error ? [] : Object.entries(files);
+          if (entries.length !== 1) {
+            reject(
+              new Error(
+                "Impossible de récupérer le classeur Excel. Redémarrez Compta puis réessayez.",
+              ),
+            );
+            return;
+          }
+          const [filename, content] = entries[0];
+          resolve({
+            filename,
+            blob: new Blob([new Uint8Array(content)], {
+              type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            }),
+          });
+        },
+      );
+    });
+  }
+  return {
+    blob,
+    filename:
+      filename || (excelOnly ? "Compta_export.xlsx" : "Compta_export.zip"),
+  };
+}
+
 export function ExportDialog({
   initial,
   onClose,
@@ -192,14 +236,11 @@ export function ExportDialog({
             : "Impossible de générer le fichier. Réessayez.",
         );
       }
-      const url = URL.createObjectURL(await response.blob());
+      const file = await exportFile(response, excelOnly);
+      const url = URL.createObjectURL(file.blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download =
-        response.headers
-          .get("Content-Disposition")
-          ?.match(/filename="([^"]+)"/)?.[1] ||
-        (excelOnly ? "Compta_export.xlsx" : "Compta_export.zip");
+      link.download = file.filename;
       document.body.append(link);
       link.click();
       link.remove();

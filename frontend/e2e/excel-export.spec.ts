@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { zipSync, strToU8 } from "fflate";
 import { test, expect, type Page } from "@playwright/test";
 
 const company = {
@@ -164,6 +166,35 @@ test("Excel seul télécharge un classeur et mémorise le format", async ({
   await expect(
     dialog.getByRole("button", { name: "Télécharger l’archive ZIP" }),
   ).toBeEnabled();
+});
+
+test("Excel seul récupère directement le classeur même avec une ancienne API", async ({
+  page,
+}) => {
+  const workbook = zipSync({ "xl/workbook.xml": strToU8("<workbook/>") });
+  const bundle = zipSync({
+    "Compta_export_test.xlsx": workbook,
+    "justificatifs/recu.xlsx": strToU8("autre fichier"),
+  });
+  await page.route("**/api/export/excel?format=xlsx", (route) =>
+    route.fulfill({
+      contentType: "application/zip",
+      headers: {
+        "Content-Disposition": 'attachment; filename="Compta_export_test.zip"',
+      },
+      body: Buffer.from(bundle),
+    }),
+  );
+  await page.goto("/");
+  const dialog = await open(page);
+  await dialog.getByLabel("Format de téléchargement").selectOption("xlsx");
+  const pending = page.waitForEvent("download");
+  await dialog
+    .getByRole("button", { name: "Télécharger le classeur Excel" })
+    .click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe("Compta_export_test.xlsx");
+  expect(await readFile(await download.path())).toEqual(Buffer.from(workbook));
 });
 
 test("les paramètres du dernier export réussi survivent au rechargement et à une annulation", async ({
