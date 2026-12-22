@@ -2023,43 +2023,145 @@ tbody tr:hover {
   margin-top: -20px;
   margin-bottom: 20px;
 }
-.template-upload {
-  max-width: 760px;
-  padding: 25px;
-}
-.template-upload h2 {
-  margin-bottom: 2px;
-}
-.template-instructions {
-  margin-top: 30px;
-}
-.template-instructions .section-heading {
-  margin-top: 0;
-}
 .template-columns {
   min-width: 340px;
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
-.copy-prompt-button {
-  animation: copy-prompt-nudge 1.2s ease-in-out 0.7s 2;
+.template-workflow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
 }
-@keyframes copy-prompt-nudge {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  20%,
-  60% {
-    transform: translateY(-3px);
-  }
-  40%,
-  80% {
-    transform: translateY(1px);
+.template-workflow .panel {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.template-workflow h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.template-workflow h2 span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: var(--green);
+  background: #eaf1fb;
+  font-size: 13px;
+}
+.template-workflow p,
+.template-reference p,
+.template-empty p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #566880;
+}
+.template-guide .button {
+  align-self: flex-start;
+  white-space: normal;
+}
+.template-guide h2 ~ h2 {
+  margin-top: 6px;
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+}
+.template-workflow summary,
+.template-reference summary {
+  cursor: pointer;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+}
+.template-workflow details p,
+.template-reference p {
+  margin: 10px 0;
+}
+.template-upload .upload-zone {
+  flex: 1;
+  justify-content: center;
+}
+.template-upload .upload-zone:hover {
+  border-color: var(--green);
+}
+.template-upload .upload-zone span {
+  font-size: 12px;
+  color: #566880;
+}
+.template-empty {
+  padding: 20px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.template-empty svg {
+  color: var(--green);
+}
+.template-reference {
+  margin-top: 24px;
+  overflow-wrap: anywhere;
+}
+.template-reference details {
+  padding: 16px 20px;
+}
+.template-reference details + details {
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 940px) {
+  .template-workflow {
+    grid-template-columns: 1fr;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .copy-prompt-button {
-    animation: none;
+@media (max-width: 400px) {
+  .topbar .button.compact {
+    padding-inline: 7px;
+    gap: 5px;
   }
+  .template-workflow .panel {
+    padding: 16px;
+  }
+}
+@media (max-width: 350px) {
+  .topbar {
+    padding: 8px 6px;
+    height: auto;
+    min-height: 69px;
+  }
+  .topbar > .actions {
+    gap: 5px;
+  }
+}
+.company-tabs {
+  gap: clamp(12px, 3vw, 32px);
+}
+.company-tabs button:not(.selected) {
+  color: #566880;
+}
+.transaction-filter {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+@media (max-width: 360px) {
+  .company-tabs button {
+    font-size: 11px;
+  }
+}
+.page-heading .template-shortcut {
+  color: #243247;
+  font-size: 13px;
+}
+.template-shortcut a {
+  color: var(--green);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#template-file {
+  scroll-margin-top: 130px;
 }

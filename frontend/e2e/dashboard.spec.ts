@@ -116,10 +116,29 @@ test("périodes du dashboard et ajout direct de justificatifs", async ({
   });
   await page.goto(`/companies/${company.id}`);
   await expect(page.locator(".app")).toHaveAttribute("aria-busy", "false");
-  const expenseTable = page.getByRole("table").nth(1);
+  const transactionTable = page.getByRole("table", {
+    name: "Transactions de l’entreprise",
+  });
+  await expect(page.getByRole("tab", { name: "Dashboard" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(transactionTable).toHaveCount(0);
+  await page.getByRole("tab", { name: "Comptes" }).click();
+  await expect(
+    page.getByRole("button", { name: "Ajouter un compte" }),
+  ).toBeVisible();
+  await expect(page.locator(".stats-grid")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Comptes" }).press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "Dashboard" })).toBeFocused();
   await page
     .getByRole("combobox", { name: "Période du tableau de bord", exact: true })
     .selectOption("all");
+  await page.getByRole("tab", { name: "Transactions" }).click();
+  const filter = page.getByRole("combobox", { name: "Afficher" });
+  await filter.selectOption("expenses");
+  await expect(page.getByText("Revenu entreprise")).toHaveCount(0);
+  await filter.selectOption("all");
   await expect(
     page.getByRole("link", { name: "Revenu entreprise", exact: true }),
   ).toBeVisible();
@@ -130,10 +149,10 @@ test("périodes du dashboard et ajout direct de justificatifs", async ({
     page.getByRole("link", { name: "Paiement carte", exact: true }),
   ).toBeVisible();
   await expect(
-    expenseTable.getByRole("link", { name: "Achat 0", exact: true }),
+    transactionTable.getByRole("link", { name: "Achat 0", exact: true }),
   ).toBeVisible();
   await expect(
-    expenseTable.getByRole("link", { name: "Achat 3", exact: true }),
+    transactionTable.getByRole("link", { name: "Achat 3", exact: true }),
   ).toBeVisible();
   await page
     .getByRole("combobox", { name: "Période du tableau de bord", exact: true })
@@ -141,7 +160,7 @@ test("périodes du dashboard et ajout direct de justificatifs", async ({
   await page.getByLabel("Date de début", { exact: true }).fill("2025-12-31");
   await page.getByLabel("Date de fin", { exact: true }).fill("2026-01-31");
   await page.getByRole("button", { name: "Appliquer", exact: true }).click();
-  await page.getByLabel("Sans justificatif uniquement").check();
+  await filter.selectOption("missing");
   await page.reload();
   await expect(
     page.getByRole("combobox", {
@@ -155,15 +174,15 @@ test("périodes du dashboard et ajout direct de justificatifs", async ({
   await expect(page.getByLabel("Date de fin", { exact: true })).toHaveValue(
     "2026-01-31",
   );
-  await expect(page.getByLabel("Sans justificatif uniquement")).toBeChecked();
+  await expect(filter).toHaveValue("missing");
   await expect(
-    expenseTable.getByRole("link", { name: "Achat 0", exact: true }),
+    transactionTable.getByRole("link", { name: "Achat 0", exact: true }),
   ).toBeVisible();
   await expect(
-    expenseTable.getByRole("link", { name: "Achat 2", exact: true }),
+    transactionTable.getByRole("link", { name: "Achat 2", exact: true }),
   ).toBeVisible();
   await expect(
-    expenseTable.getByRole("link", { name: "Achat 3", exact: true }),
+    transactionTable.getByRole("link", { name: "Achat 3", exact: true }),
   ).toHaveCount(0);
   await page
     .getByRole("button", { name: "Justificatifs de Achat 2", exact: true })
@@ -176,17 +195,17 @@ test("périodes du dashboard et ajout direct de justificatifs", async ({
       buffer: Buffer.from("%PDF-1.4\n%%EOF"),
     });
   await expect(
-    page.getByRole("link", { name: "recu.pdf", exact: true }),
+    page.getByRole("link", { name: "Télécharger recu.pdf", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Fermer", exact: true }).click();
   await expect(
-    expenseTable.getByRole("link", { name: "Achat 2", exact: true }),
+    transactionTable.getByRole("link", { name: "Achat 2", exact: true }),
   ).toHaveCount(0);
-  await page.getByLabel("Sans justificatif uniquement").uncheck();
-  await expenseTable
+  await filter.selectOption("all");
+  await transactionTable
     .getByRole("link", { name: "Achat 2", exact: true })
     .click();
   await expect(
-    page.getByRole("link", { name: "recu.pdf", exact: true }),
+    page.getByRole("link", { name: "Télécharger recu.pdf", exact: true }),
   ).toBeVisible();
 });

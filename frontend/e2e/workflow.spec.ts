@@ -15,6 +15,7 @@ test("entreprise, compte, import, justificatifs et modification", async ({
     .locator(".company-card")
     .filter({ has: page.getByRole("heading", { name, exact: true }) });
   await card.getByRole("link", { name: "Ouvrir l’entreprise" }).click();
+  await page.getByRole("tab", { name: "Comptes" }).click();
   await page.getByRole("button", { name: "Ajouter un compte" }).click();
   await page.getByLabel("Nom du compte").fill("Visa test");
   await page.getByLabel("Type de compte").selectOption("credit_card");

@@ -145,6 +145,7 @@ function AccountPage() {
         <Link
           to="/companies/$companyId"
           params={{ companyId: a.company_id }}
+          search={{ tab: "accounts" }}
           className="back-link page-back"
         >
           <ArrowLeft size={16} />

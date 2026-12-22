@@ -17,10 +17,10 @@ export function QuickImport({
     <>
       <button
         type="button"
-        className="button secondary compact"
+        className="button compact"
         onClick={() => setOpen(true)}
       >
-        <Upload size={15} /> Importer
+        <Upload size={15} /> Importer CSV
       </button>
       {open && (
         <ImportDialog

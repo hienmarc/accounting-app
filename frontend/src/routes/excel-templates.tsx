@@ -14,7 +14,7 @@ import {
   type ExcelTemplate,
   type ExcelTemplateLibrary,
 } from "../api";
-import { Empty, ErrorBox, HelpTip, Loading } from "../components/ui";
+import { ErrorBox, Loading } from "../components/ui";
 
 export const Route = createFileRoute("/excel-templates")({
   component: ExcelTemplatesPage,
@@ -72,7 +72,7 @@ function ExcelTemplatesPage() {
       );
       setError("");
       setToast(
-        "Prompt copié. Utilisez-le avec un AI en joignant le fichier Excel téléchargé via « Télécharger le modèle de départ ».",
+        "Consignes copiées. Collez-les dans votre assistant IA en joignant le fichier Excel de départ.",
       );
       if (toastTimeout.current !== null)
         window.clearTimeout(toastTimeout.current);
@@ -129,34 +129,15 @@ function ExcelTemplatesPage() {
       </Link>
       <div className="page-heading">
         <div>
-          <div className="eyebrow">PERSONNALISATION DES EXPORTS</div>
-          <h1>
-            Modèles Excel
-            <HelpTip text="Téléchargez le modèle de départ, puis créez votre classeur en conservant tous les onglets D_*, les tableaux raw_* et leurs colonnes dans l’ordre indiqué ci-dessous. Vous pouvez ajouter vos propres onglets, formules et graphiques. Ajoutez ensuite le fichier .xlsx ici : il sera vérifié et conservé sur cet ordinateur. Vous pourrez le choisir lors d’un export Excel; l’export contient le classeur et, au besoin, les justificatifs dans un ZIP." />
-          </h1>
+          <h1>Modèles Excel</h1>
           <p>
-            Ajoutez vos classeurs et choisissez un modèle au moment de chaque
-            export.
+            Créez un rapport réutilisable. À chaque export, Compta remplit votre
+            modèle avec les données sélectionnées.
           </p>
-        </div>
-        <div className="actions">
-          <a
-            className="button secondary"
-            href="/api/export/templates/starter"
-            download
-          >
-            <Download size={16} />
-            Télécharger le modèle de départ
-          </a>
-          <button
-            type="button"
-            className={`button secondary${library.data && !library.error ? " copy-prompt-button" : ""}`}
-            disabled={!library.data || Boolean(library.error)}
-            onClick={copyPrompt}
-          >
-            <Copy size={16} />
-            Copier modèle de prompt
-          </button>
+          <p className="template-shortcut">
+            Vous avez déjà un modèle prêt ?{" "}
+            <a href="#template-file">Passez directement à l’étape 3</a>
+          </p>
         </div>
       </div>
       {toast && (
@@ -174,17 +155,59 @@ function ExcelTemplatesPage() {
           Réessayer le chargement des modèles
         </button>
       )}
-      <section className="panel template-upload">
-        <form className="form" onSubmit={upload}>
-          <h2>Ajouter un modèle</h2>
+      <div className="template-workflow">
+        <section className="panel template-guide">
+          <h2>
+            <span>1</span>Téléchargez le classeur de départ
+          </h2>
+          <p>
+            Il contient les onglets de données vides que Compta remplira lors de
+            l’export.
+          </p>
+          <a className="button" href="/api/export/templates/starter" download>
+            <Download size={16} /> Télécharger le modèle de départ
+          </a>
+          <h2>
+            <span>2</span>Personnalisez-le dans Excel
+          </h2>
+          <p>
+            Ajoutez vos propres onglets, formules et graphiques. Gardez les
+            onglets <code>D_*</code> et leurs tableaux intacts.
+          </p>
+          <details>
+            <summary>Créer le rapport avec une IA (facultatif)</summary>
+            <p>
+              Copiez les consignes, précisez le rapport souhaité et joignez le
+              classeur de départ à votre assistant IA.
+            </p>
+            <button
+              type="button"
+              className="button secondary"
+              disabled={!library.data || Boolean(library.error)}
+              onClick={copyPrompt}
+            >
+              <Copy size={16} /> Copier les consignes pour l’IA
+            </button>
+          </details>
+        </section>
+        <form className="panel template-upload" onSubmit={upload}>
+          <h2>
+            <span>3</span>Ajoutez votre modèle
+          </h2>
+          <p>
+            Choisissez votre classeur personnalisé. Compta vérifiera sa
+            structure avant de l’enregistrer sur cet ordinateur.
+          </p>
           <label className="upload-zone">
             <FileSpreadsheet size={25} />
             <strong>{file?.name || "Choisir un classeur .xlsx"}</strong>
             <span>
-              Format .xlsx, 20 Mo maximum. Le classeur sera vérifié avant d’être
-              ajouté à votre bibliothèque.
+              {file
+                ? "Choisir un autre fichier"
+                : "Fichier .xlsx · 20 Mo maximum"}
             </span>
             <input
+              id="template-file"
               ref={fileInput}
               type="file"
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -196,82 +219,23 @@ function ExcelTemplatesPage() {
               }}
             />
           </label>
-          <div className="form-actions">
-            <button className="button" type="submit" disabled={!file || busy}>
-              <Upload size={16} />
-              {busy ? "Enregistrement…" : "Valider et ajouter"}
-            </button>
-          </div>
+
+          <button className="button" type="submit" disabled={!file || busy}>
+            <Upload size={16} />
+            {busy && file ? "Vérification…" : "Valider et ajouter"}
+          </button>
         </form>
-      </section>
-      <section className="template-instructions">
-        <div className="section-heading">
-          <div>
-            <h2>Format obligatoire des onglets DATA</h2>
-            <p>
-              Gardez les noms d’onglets, de tableaux et les colonnes dans cet
-              ordre. Les en-têtes doivent être sur la première ligne.
-            </p>
-          </div>
-        </div>
-        {library.error ? null : !library.data ? (
-          <Loading />
-        ) : (
-          <div className="panel table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Onglet</th>
-                  <th>Tableau Excel</th>
-                  <th>Colonnes requises, dans cet ordre</th>
-                </tr>
-              </thead>
-              <tbody>
-                {library.data.data_sheets.map((sheet) => (
-                  <tr key={sheet.sheet_name}>
-                    <td>
-                      <code>{sheet.sheet_name}</code>
-                    </td>
-                    <td>
-                      <code>{sheet.table_name}</code>
-                    </td>
-                    <td className="template-columns">
-                      {sheet.columns.join(", ")}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <p className="note">
-          Chaque onglet DATA doit contenir un tableau Excel (Insertion →
-          Tableau) portant le nom indiqué. Le modèle de départ téléchargeable
-          contient uniquement ces onglets et leurs tableaux vides. Créez vos
-          onglets de présentation en complément; ils seront conservés dans le
-          fichier exporté.
-        </p>
-        <p className="note">
-          L’export est un ZIP contenant le classeur et les pièces dans
-          <code> justificatifs/</code>. L’onglet{" "}
-          <code>D_supporting_documents</code> relie leur nom, leur chemin
-          relatif et l’identifiant de transaction. Dans un onglet Journal, créez
-          une URI de fichier absolue, compatible avec macOS et Windows, à partir
-          du dossier du classeur avec <code> CELL("filename")</code>, puis
-          ajoutez
-          <code> raw_supporting_documents[relative_path]</code> dans une formule
-          <code> HYPERLINK</code>. Après extraction, gardez le classeur et le
-          dossier <code>justificatifs/</code> côte à côte pour que les liens
-          fonctionnent.
-        </p>
-      </section>
+      </div>
       <div className="section-heading">
         <div>
           <h2>
             Mes modèles{" "}
             <span className="count">{library.data?.templates.length || 0}</span>
           </h2>
-          <p>Les modèles restent stockés localement sur cet ordinateur.</p>
+          <p>
+            Pour utiliser un modèle, cliquez sur « Exporter Excel » puis
+            choisissez-le dans « Modèle Excel ».
+          </p>
         </div>
       </div>
       {library.error ? null : !library.data ? (
@@ -325,11 +289,71 @@ function ExcelTemplatesPage() {
           </div>
         </section>
       ) : (
-        <Empty title="Aucun modèle personnalisé">
-          Téléchargez le modèle de départ, créez un classeur à partir de ses
-          onglets DATA, puis ajoutez-le ici.
-        </Empty>
+        <div className="panel template-empty">
+          <FileSpreadsheet size={24} />
+          <div>
+            <strong>Aucun modèle personnalisé</strong>
+            <p>Vos modèles apparaîtront ici après validation.</p>
+          </div>
+        </div>
       )}
+      <div className="panel template-reference">
+        <details>
+          <summary>Quels onglets et colonnes faut-il conserver ?</summary>
+          <p>
+            Conservez les noms des onglets et des tableaux Excel, ainsi que
+            l’ordre des colonnes. Les en-têtes doivent rester sur la première
+            ligne.
+          </p>
+          {library.error ? (
+            <p>Structure indisponible.</p>
+          ) : !library.data ? (
+            <Loading />
+          ) : (
+            <div className="panel table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Onglet</th>
+                    <th>Tableau Excel</th>
+                    <th>Colonnes requises, dans cet ordre</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {library.data.data_sheets.map((sheet) => (
+                    <tr key={sheet.sheet_name}>
+                      <td>
+                        <code>{sheet.sheet_name}</code>
+                      </td>
+                      <td>
+                        <code>{sheet.table_name}</code>
+                      </td>
+                      <td className="template-columns">
+                        {sheet.columns.join(", ")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </details>
+        <details>
+          <summary>Comment créer des liens vers les justificatifs ?</summary>
+          <p>
+            Choisissez « Archive ZIP » lors de l’export. Après extraction,
+            gardez le classeur et le dossier <code>justificatifs/</code> côte à
+            côte.
+          </p>
+          <p>
+            L’onglet <code>D_supporting_documents</code> associe chaque pièce à
+            une transaction. Dans une formule <code>HYPERLINK</code>,
+            construisez une URI absolue à partir du dossier du classeur obtenu
+            avec <code>CELL("filename",A1)</code> et du chemin{" "}
+            <code>raw_supporting_documents[relative_path]</code>.
+          </p>
+        </details>
+      </div>
     </>
   );
 }

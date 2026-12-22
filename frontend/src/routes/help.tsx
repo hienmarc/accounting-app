@@ -25,7 +25,7 @@ const steps = [
     Icon: Landmark,
     title: "Ajouter les comptes",
     description:
-      "Ouvrez l’entreprise et ajoutez ses comptes. Créez par exemple « Opérations » en compte bancaire avec l’identifiant 01234567-EOP, puis « Visa affaires » en carte de crédit avec les quatre derniers chiffres 8000. Gardez les zéros initiaux des identifiants bancaires.",
+      "Ouvrez l’entreprise et choisissez « Ajouter un compte » dans l’onglet Comptes. Créez par exemple « Opérations » en compte bancaire avec l’identifiant 01234567-EOP, puis « Visa affaires » en carte de crédit avec les quatre derniers chiffres 8000. Gardez les zéros initiaux des identifiants bancaires.",
   },
   {
     number: "03",
@@ -47,7 +47,7 @@ const steps = [
     Icon: Paperclip,
     title: "Compléter les transactions",
     description:
-      "Ouvrez une transaction pour corriger sa nature, sa catégorie ou ses notes. Joignez les reçus et factures aux dépenses pour conserver les pièces avec la bonne transaction. Les transferts et paiements de carte sont exclus des totaux de revenus et dépenses.",
+      "Dans l’onglet Transactions de l’entreprise, ouvrez une transaction pour corriger sa nature, sa catégorie ou ses notes. Joignez les reçus et factures aux dépenses pour conserver les pièces avec la bonne transaction. Les transferts et paiements de carte sont exclus des totaux de revenus et dépenses.",
   },
   {
     number: "06",

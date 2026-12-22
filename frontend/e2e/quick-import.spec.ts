@@ -36,7 +36,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function open(page: Page) {
-  await page.getByRole("button", { name: "Importer", exact: true }).click();
+  await page.getByRole("button", { name: "Importer CSV", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("combobox")).toHaveCount(1);
   await dialog.getByLabel("Entreprise").selectOption(company.id);

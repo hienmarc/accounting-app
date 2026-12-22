@@ -44,14 +44,20 @@ test("copie le prompt et ajoute plusieurs modèles", async ({ page }) => {
 
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/excel-templates");
+  await page.setViewportSize({ width: 320, height: 720 });
+  const header = page.getByRole("banner");
+  for (const name of ["Importer CSV", "Exporter Excel"]) {
+    await expect(header.getByRole("button", { name })).toBeInViewport({
+      ratio: 1,
+    });
+  }
   await expect(page.locator(".app")).toHaveAttribute("aria-busy", "false");
-  await page.getByRole("button", { name: "Afficher l’aide" }).click();
-  await expect(page.getByRole("tooltip")).toContainText(
-    "Téléchargez le modèle de départ",
-  );
-  await expect(page.getByRole("tooltip")).toContainText(
-    "Vous pourrez le choisir lors d’un export Excel",
-  );
+  await expect(
+    page.getByRole("link", { name: "Télécharger le modèle de départ" }),
+  ).toHaveAttribute("href", "/api/export/templates/starter");
+  await expect(page.getByText("Aucun modèle personnalisé")).toBeVisible();
+  await expect(page.getByText("D_transactions", { exact: true })).toBeHidden();
+  await page.getByText("Quels onglets et colonnes faut-il conserver ?").click();
   await expect(
     page.getByRole("cell", { name: "D_transactions", exact: true }),
   ).toBeVisible();
@@ -61,7 +67,10 @@ test("copie le prompt et ajoute plusieurs modèles", async ({ page }) => {
       exact: true,
     }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Copier modèle de prompt" }).click();
+  await page.getByText("Créer le rapport avec une IA (facultatif)").click();
+  await page
+    .getByRole("button", { name: "Copier les consignes pour l’IA" })
+    .click();
   await expect(page.getByRole("status")).toContainText(
     "en joignant le fichier Excel",
   );
@@ -90,4 +99,9 @@ test("copie le prompt et ajoute plusieurs modèles", async ({ page }) => {
       }),
     ).toBeVisible();
   }
+
+  await page
+    .getByRole("link", { name: "Passez directement à l’étape 3" })
+    .click();
+  await expect(page.locator("#template-file")).toBeFocused();
 });
