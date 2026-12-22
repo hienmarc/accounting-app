@@ -23,6 +23,11 @@ import {
   type TransactionDetail,
 } from "../api";
 import { CompanyNavigation } from "../components/company-navigation";
+import { QuickImport } from "../components/quick-import";
+import {
+  PendingImport,
+  type PreparedImport,
+} from "../components/import-preview";
 import { ExcelExport } from "../components/excel-export";
 import { ExportViewProvider } from "../components/export-view";
 import styleUrl from "../styles.css?url";
@@ -50,6 +55,7 @@ export const Route = createRootRoute({
   ),
 });
 function Root() {
+  const [draft, setDraft] = useState<PreparedImport | null>(null);
   const companies = useApi<Company[]>("/companies");
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
@@ -144,6 +150,7 @@ function Root() {
               <header className="topbar">
                 <span>Finances d’entreprise</span>
                 <div className="actions">
+                  <QuickImport companies={companies} onReady={setDraft} />
                   <ExcelExport
                     companyId={selectedCompany}
                     accountId={accountId}
@@ -154,7 +161,9 @@ function Root() {
                 </div>
               </header>
               <main>
-                <Outlet />
+                <PendingImport.Provider value={{ draft, setDraft }}>
+                  <Outlet />
+                </PendingImport.Provider>
               </main>
               <footer>
                 Compta · Les totaux reflètent les transactions importées, hors

@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { PendingImport, prepareImport } from "../components/import-preview";
+import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Upload,
   ArrowRight,
@@ -15,7 +16,6 @@ import {
   kindLabel,
   type Company,
   type Account,
-  type Preview,
   type BulkImportPreview,
   type BulkImportResult,
   type ExpenseCategory,
@@ -82,7 +82,37 @@ function CompanyImportPage() {
         !resolvedCategory(t, overrides, defaultCategoryId),
     ).length,
     duplicates = rows.filter((t) => t.possible_duplicate).length;
+  const pending = useContext(PendingImport);
+  const [target, setTarget] = useState("");
+  const previewHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (target) {
+      previewHeading.current?.focus({ preventScroll: true });
+      previewHeading.current?.scrollIntoView({ block: "start" });
+    }
+  }, [target, file]);
+  useEffect(() => {
+    const draft = pending?.draft;
+    if (!draft || draft.account.company_id !== companyId) return;
+    const { account, file, preview } = draft;
+    reset();
+    setKind(account.kind);
+    setCreditAccountId(account.kind === "credit_card" ? account.id : "");
+    setFile(file);
+    setPreview(preview);
+    setDefaultCategoryId("");
+    setTarget(account.name);
+    setSelected(
+      preview.groups
+        .filter((g) => g.status === "ready" && g.account?.id === account.id)
+        .map((g) => g.source_identifier),
+    );
+    pending.setDraft(null);
+  }, [pending, companyId]);
+
   function reset() {
+    setAllowDuplicates(false);
+    setTarget("");
     setPreview(null);
     setResult(null);
     setConfirmed(false);
@@ -96,35 +126,13 @@ function CompanyImportPage() {
     if (!file) return;
     reset();
     setBusy(true);
-    const form = new FormData();
-    form.append("file", file);
     try {
-      let next: BulkImportPreview;
-      if (kind === "credit_card") {
-        if (!creditAccount)
-          throw new Error("Choisissez un compte de carte de crédit actif.");
-        const simple = await api<Preview>(
-          `/accounts/${creditAccount.id}/imports/preview?kind=credit_card`,
-          { method: "POST", body: form },
-        );
-        next = {
-          filename: simple.filename,
-          unmatched_cards: simple.unmatched_cards,
-          groups: [
-            {
-              source_identifier: "credit-card",
-              account: creditAccount,
-              status: simple.already_imported ? "already_imported" : "ready",
-              transactions: simple.transactions,
-            },
-          ],
-        };
-      } else {
-        next = await api<BulkImportPreview>(
-          `/companies/${companyId}/imports/preview?kind=checking`,
-          { method: "POST", body: form },
-        );
-      }
+      const next = await prepareImport(
+        companyId,
+        kind,
+        file,
+        kind === "credit_card" ? creditAccount : undefined,
+      );
       setPreview(next);
       setSelected(
         next.groups
@@ -361,7 +369,8 @@ function CompanyImportPage() {
                   ? "Relevé multi-comptes CSV"
                   : "Relevé de carte de crédit CSV"
               }
-              required
+              key={target}
+              required={!file}
               type="file"
               accept=".csv,text/csv"
               disabled={busy}
@@ -418,7 +427,7 @@ function CompanyImportPage() {
           <>
             <div className="section-heading">
               <div>
-                <h2>
+                <h2 ref={previewHeading} tabIndex={-1}>
                   {kind === "checking"
                     ? "Affectations du relevé"
                     : "Aperçu de la carte de crédit"}
@@ -431,6 +440,12 @@ function CompanyImportPage() {
                 </p>
               </div>
             </div>
+            {target && preview.groups.length > 1 && (
+              <p className="helper">
+                Seuls les sous-comptes prêts à importer vers « {target} » sont
+                présélectionnés. Vérifiez les affectations ci-dessous.
+              </p>
+            )}
             {!!preview.unmatched_cards?.length && (
               <div className="warning" role="alert">
                 <AlertTriangle size={18} />
