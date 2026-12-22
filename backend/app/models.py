@@ -118,3 +118,5 @@ class CategoryRule(Base):
     priority: Mapped[int] = mapped_column(Integer, default=100)
     enabled: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    amount_operator: Mapped[str | None] = mapped_column(String(3))
+    amount_cents: Mapped[int | None] = mapped_column(BigInteger)

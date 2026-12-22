@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .analytics import summarize_charts
 from .categories import CategoryError, category_name, import_categories
-from .category_rules import first_match, suggest_categories
+from .category_rules import first_match, rule_conditions, suggest_categories
 from .config import Settings
 from .csv_import import ImportError, parse_csv
 from .database import Database
@@ -377,11 +377,9 @@ def create_app(settings: Settings | None = None):
     def rule_data(rule, repo):
         category = require(repo, ExpenseCategory, rule.category_id)
         return {
-            "id": rule.id,
+            **rule_conditions(rule),
             "category_id": rule.category_id,
             "category_name": category.name,
-            "operator": rule.operator,
-            "pattern": rule.pattern,
             "priority": rule.priority,
             "enabled": rule.enabled,
         }
@@ -413,7 +411,7 @@ def create_app(settings: Settings | None = None):
 
     @app.post("/api/category-rules/test")
     def test_category_rule(data: RuleTestInput, repo=Depends(repository)):
-        match = first_match(data.description, repo.category_rules())
+        match = first_match(data.description, repo.category_rules(), data.amount_cents)
         return {"match": rule_data(match, repo) if match else None}
 
     @app.get("/api/companies")

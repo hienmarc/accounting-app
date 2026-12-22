@@ -265,14 +265,16 @@ La barre latérale déplie les comptes de l’entreprise active. Elle reconnaît
 
 La page **Catégories et règles** permet de créer et renommer les catégories, communes à toutes les entreprises. « Sans catégorie » est la valeur par défaut, sans définition à créer. Les anciennes catégories textuelles sont reprises par migration. Un renommage se répercute sur toutes les transactions correspondantes ; la suppression est limitée aux catégories sans transaction ni règle.
 
-Les règles portent sur la description bancaire, sans distinction de casse :
+Une règle peut filtrer les dépenses par description, par montant ou par les deux. Si les deux conditions sont renseignées, elles doivent être vraies ensemble. Par exemple, une règle « contient FIZZ » avec un montant ≤ 45,99 accepte une dépense FIZZ de 45,99 et ignore celle de 46,00. Les comparaisons disponibles sont =, <, >, ≤ et ≥. Le montant est saisi sans signe, avec une virgule ou un point, dans la devise du compte.
+
+La description bancaire est comparée sans distinction de casse.
 
 - `contains` : contient le texte donné.
 - `startsWith` : commence par le texte donné.
 - `endsWith` : se termine par le texte donné.
 - `Like` : `%` remplace plusieurs caractères et `_` un caractère. `\%` et `\_` recherchent ces caractères littéralement ; les autres caractères ne sont pas des expressions régulières.
 
-La priorité la plus petite passe en premier ; à égalité, la plus ancienne règle est utilisée. Seule la première règle active correspondante propose une catégorie. Un testeur de description est disponible dans l’app. Les règles affectent les propositions des prochains imports, sans modifier rétroactivement les transactions.
+La priorité la plus petite passe en premier ; à égalité, la plus ancienne règle est utilisée. Seule la première règle active correspondante propose une catégorie. Le testeur accepte une description et un montant. Sans montant, il ignore les règles qui en exigent un. Les règles affectent les propositions des prochains imports, sans modifier rétroactivement les transactions.
 
 Ordre de choix à l’import : correction explicite par ligne (y compris « Sans catégorie »), règle correspondante, catégorie de secours choisie pour l’import, puis « Sans catégorie ». La catégorie de secours est initialement « Sans catégorie ». Les revenus et transferts ne sont pas auto-catégorisés par ces règles de dépenses. Les catégories visibles au moment de confirmer sont transmises explicitement au serveur.
 

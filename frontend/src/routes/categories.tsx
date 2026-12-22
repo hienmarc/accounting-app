@@ -1,3 +1,4 @@
+import { amountLabel, parseAmount, ruleLabel } from "../rule-conditions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import {
@@ -38,12 +39,17 @@ function RuleForm({
     setError("");
     setBusy(true);
     try {
+      const amount = parseAmount(String(form.get("amount")));
+      if (amount === null && !String(form.get("pattern")).trim())
+        throw new Error("Indiquez un motif ou un montant.");
       await api(
         initial ? `/category-rules/${initial.id}` : "/category-rules",
         json(initial ? "PUT" : "POST", {
           category_id: form.get("category_id"),
           operator: form.get("operator"),
           pattern: form.get("pattern"),
+          amount_operator: amount === null ? null : form.get("amount_operator"),
+          amount_cents: amount,
           priority: Number(form.get("priority")),
           enabled: form.get("enabled") === "on",
         }),
@@ -77,7 +83,7 @@ function RuleForm({
         </select>
       </label>
       <label>
-        Opérateur
+        Description bancaire
         <select
           aria-label="Opérateur"
           name="operator"
@@ -93,7 +99,6 @@ function RuleForm({
         Motif
         <input
           name="pattern"
-          required
           maxLength={240}
           defaultValue={initial?.pattern}
           placeholder="Ex. FIZZ ou %FIZZ% pour Like"
@@ -103,6 +108,38 @@ function RuleForm({
         Comparaison sans distinction de majuscules/minuscules sur la description
         bancaire. Like : % remplace plusieurs caractères, _ un seul. \% et \_
         recherchent ces caractères littéralement.
+      </p>
+      <div className="rule-amount">
+        <label>
+          Comparaison du montant
+          <select
+            name="amount_operator"
+            defaultValue={initial?.amount_operator ?? "eq"}
+          >
+            <option value="eq">= Égal à</option>
+            <option value="lt">&lt; Inférieur à</option>
+            <option value="gt">&gt; Supérieur à</option>
+            <option value="lte">≤ Inférieur ou égal à</option>
+            <option value="gte">≥ Supérieur ou égal à</option>
+          </select>
+        </label>
+        <label>
+          Montant
+          <input
+            name="amount"
+            inputMode="decimal"
+            placeholder="Ex. 45,99"
+            defaultValue={
+              initial?.amount_cents == null
+                ? ""
+                : (initial.amount_cents / 100).toFixed(2).replace(".", ",")
+            }
+          />
+        </label>
+      </div>
+      <p className="helper">
+        Renseignez le motif, le montant ou les deux. Si les deux sont
+        renseignés, les deux conditions doivent être remplies.
       </p>
       <label>
         Priorité
@@ -146,6 +183,7 @@ function CategoriesPage() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const [description, setDescription] = useState(""),
+    [amount, setAmount] = useState(""),
     [testResult, setTestResult] = useState<string | null>(null);
   async function saveCategory(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -176,6 +214,7 @@ function CategoriesPage() {
     try {
       await api(path, { method: "DELETE" });
       categories.reload();
+      setTestResult(null);
       rules.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -190,11 +229,11 @@ function CategoriesPage() {
     try {
       const result = await api<{ match: CategoryRule | null }>(
         "/category-rules/test",
-        json("POST", { description }),
+        json("POST", { description, amount_cents: parseAmount(amount) }),
       );
       setTestResult(
         result.match
-          ? `${result.match.category_name} — ${result.match.operator} « ${result.match.pattern} » (priorité ${result.match.priority})`
+          ? `${result.match.category_name} — ${ruleLabel(result.match)} (priorité ${result.match.priority})`
           : "Aucune règle correspondante : Sans catégorie, ou la catégorie par défaut choisie à l’import.",
       );
     } catch (e) {
@@ -332,6 +371,7 @@ function CategoriesPage() {
                   <th>Priorité</th>
                   <th>Opérateur</th>
                   <th>Motif</th>
+                  <th>Montant</th>
                   <th>Catégorie</th>
                   <th>État</th>
                   <th>Actions</th>
@@ -342,16 +382,17 @@ function CategoriesPage() {
                   <tr key={r.id}>
                     <td>{r.priority}</td>
                     <td>
-                      <code>{r.operator}</code>
+                      <code>{r.pattern ? r.operator : "—"}</code>
                     </td>
-                    <td>{r.pattern}</td>
+                    <td>{r.pattern || "—"}</td>
+                    <td>{amountLabel(r) || "—"}</td>
                     <td>{r.category_name}</td>
                     <td>{r.enabled ? "Active" : "Désactivée"}</td>
                     <td>
                       <div className="actions">
                         <button
                           className="icon-button"
-                          aria-label={`Modifier la règle ${r.pattern}`}
+                          aria-label={`Modifier la règle ${ruleLabel(r)}`}
                           onClick={() => setRule(r)}
                         >
                           <Pencil size={16} />
@@ -359,11 +400,11 @@ function CategoriesPage() {
                         <button
                           className="icon-button red"
                           disabled={busy}
-                          aria-label={`Supprimer la règle ${r.pattern}`}
+                          aria-label={`Supprimer la règle ${ruleLabel(r)}`}
                           onClick={() =>
                             remove(
                               `/category-rules/${r.id}`,
-                              `la règle « ${r.pattern} »`,
+                              `la règle « ${ruleLabel(r)} »`,
                             )
                           }
                         >
@@ -392,7 +433,6 @@ function CategoriesPage() {
           <label>
             Description bancaire
             <input
-              required
               maxLength={2000}
               value={description}
               onChange={(e) => {
@@ -402,7 +442,22 @@ function CategoriesPage() {
               placeholder="Ex. FIZZ (TX. INCL.) MONTREAL QC"
             />
           </label>
-          <button className="button secondary" disabled={busy}>
+          <label>
+            Montant à tester
+            <input
+              inputMode="decimal"
+              placeholder="Ex. 45,99"
+              value={amount}
+              onChange={(e) => {
+                setAmount(e.target.value);
+                setTestResult(null);
+              }}
+            />
+          </label>
+          <button
+            className="button secondary"
+            disabled={busy || (!amount.trim() && !description.trim())}
+          >
             Tester
           </button>
         </form>
@@ -454,6 +509,7 @@ function CategoriesPage() {
             onClose={() => setRule(null)}
             onSaved={() => {
               setRule(null);
+              setTestResult(null);
               rules.reload();
             }}
           />

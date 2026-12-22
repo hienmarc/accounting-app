@@ -290,6 +290,14 @@ def data_sheet_schema():
     )
 
 
+def compatible_columns(sheet, headers, columns):
+    # Custom workbooks from before v0.9 keep their original seven columns.
+    return headers == columns or (
+        sheet == "D_category_rules"
+        and (*headers, "amount_operator", "amount_cents") == tuple(columns)
+    )
+
+
 def validate_template(content):
     try:
         with ZipFile(io.BytesIO(content)) as archive:
@@ -349,7 +357,7 @@ def validate_template(content):
             raise ExcelTemplateValidationError(
                 f"Le tableau de « {name} » doit se nommer « {required['table_name']} »."
             )
-        if current["columns"] != required["columns"]:
+        if not compatible_columns(name, current["columns"], required["columns"]):
             raise ExcelTemplateValidationError(
                 f"Les colonnes de « {name} » doivent être exactement : "
                 + ", ".join(required["columns"])
@@ -512,7 +520,7 @@ def fill_raw(sheet, table, source, name, shared_strings=()):
     header = original_rows[0]
     sample = original_rows[1] if len(original_rows) > 1 else header
     expected = [cell_text(c, shared_strings) for c in header]
-    if source["columns"] != expected:
+    if not compatible_columns(f"D_{name}", expected, source["columns"]):
         raise ExcelExportError(
             f"Le modèle Excel doit être mis à jour : colonnes différentes pour {name}."
         )

@@ -1789,6 +1789,16 @@ textarea {
   align-items: center;
   gap: 9px;
 }
+.rule-amount {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px;
+}
+.rule-amount input,
+.rule-amount select {
+  min-width: 0;
+  width: 100%;
+}
 .rule-test-form {
   display: flex;
   align-items: flex-end;

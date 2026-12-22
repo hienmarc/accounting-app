@@ -1,6 +1,15 @@
-"""Simple, case-insensitive description rules; no SQL or user regex execution."""
+"""Expense rules with case-insensitive descriptions and integer amounts."""
 
+import operator
 from fnmatch import fnmatchcase
+
+COMPARISONS = {
+    "eq": operator.eq,
+    "lt": operator.lt,
+    "gt": operator.gt,
+    "lte": operator.le,
+    "gte": operator.ge,
+}
 
 
 def like_pattern(pattern):
@@ -35,15 +44,29 @@ def rule_matches(description, operator, pattern):
     return False
 
 
-def first_match(description, rules):
-    return next(
-        (
-            r
-            for r in rules
-            if r.enabled and rule_matches(description, r.operator, r.pattern)
-        ),
-        None,
-    )
+def first_match(description, rules, amount_cents=None):
+    for rule in rules:
+        if not rule.enabled:
+            continue
+        if rule.pattern and not rule_matches(description, rule.operator, rule.pattern):
+            continue
+        if rule.amount_operator:
+            compare = COMPARISONS[rule.amount_operator]
+            if amount_cents is None or not compare(amount_cents, rule.amount_cents):
+                continue
+        if rule.pattern or rule.amount_operator:
+            return rule
+    return None
+
+
+def rule_conditions(rule):
+    return {
+        "id": rule.id,
+        "operator": rule.operator,
+        "pattern": rule.pattern,
+        "amount_operator": rule.amount_operator,
+        "amount_cents": rule.amount_cents,
+    }
 
 
 def suggest_categories(repo, rows):
@@ -53,7 +76,11 @@ def suggest_categories(repo, rows):
     }
     result = {}
     for row in rows:
-        rule = first_match(row.description, rules) if row.kind == "expense" else None
+        rule = (
+            first_match(row.description, rules, row.amount_cents)
+            if row.kind == "expense"
+            else None
+        )
         source_category_id = (
             categories.get(row.source_category.strip().casefold())
             if row.kind == "expense"
@@ -63,12 +90,6 @@ def suggest_categories(repo, rows):
             "suggested_category_id": (
                 rule.category_id if rule else source_category_id or ""
             ),
-            "category_rule": {
-                "id": rule.id,
-                "operator": rule.operator,
-                "pattern": rule.pattern,
-            }
-            if rule
-            else None,
+            "category_rule": rule_conditions(rule) if rule else None,
         }
     return result

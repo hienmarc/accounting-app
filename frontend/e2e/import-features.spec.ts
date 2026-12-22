@@ -174,6 +174,8 @@ test("catégories, règles, import multi-comptes et sous-navigation", async ({
     .selectOption("cat-tel");
   await page.getByLabel("Opérateur", { exact: true }).selectOption("contains");
   await page.getByLabel("Motif", { exact: true }).fill("Frais");
+  await page.getByLabel("Comparaison du montant").selectOption("lte");
+  await page.getByLabel("Montant", { exact: true }).fill("45,99");
   await page.getByLabel("Priorité", { exact: true }).fill("10");
   await page
     .getByRole("button", { name: "Enregistrer la règle", exact: true })
@@ -184,7 +186,20 @@ test("catégories, règles, import multi-comptes et sous-navigation", async ({
   await page
     .getByLabel("Description bancaire", { exact: true })
     .fill("FRAIS FIXES");
+  await expect(
+    page.getByRole("cell", { name: "≤ 45,99", exact: true }),
+  ).toBeVisible();
+  expect(rules[0]).toMatchObject({
+    amount_operator: "lte",
+    amount_cents: 4599,
+  });
+  await page.getByLabel("Montant à tester").fill("45.99");
+  const testRequest = page.waitForRequest("**/api/category-rules/test");
   await page.getByRole("button", { name: "Tester", exact: true }).click();
+  expect((await testRequest).postDataJSON()).toEqual({
+    description: "FRAIS FIXES",
+    amount_cents: 4599,
+  });
   await expect(page.getByRole("status")).toContainText("Télécommunications");
   await page
     .getByRole("navigation", { name: "Entreprises" })

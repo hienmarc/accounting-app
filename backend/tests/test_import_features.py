@@ -433,3 +433,80 @@ def test_import_type_guards_on_preview_and_confirmation(setup):
         files={"file": ("r.csv", card_csv())},
     )
     assert imported.status_code == 201, imported.text
+
+
+@pytest.mark.parametrize(
+    "comparison, expected",
+    [
+        ("eq", [False, True, False]),
+        ("lt", [True, False, False]),
+        ("gt", [False, False, True]),
+        ("lte", [True, True, False]),
+        ("gte", [False, True, True]),
+    ],
+)
+def test_amount_only_rules(setup, comparison, expected):
+    c, *_ = setup
+    category = c.get("/api/categories").json()[0]
+    rule = c.post(
+        "/api/category-rules",
+        json={
+            "category_id": category["id"],
+            "amount_operator": comparison,
+            "amount_cents": 4599,
+        },
+    )
+    assert rule.status_code == 201
+    for amount, matches in zip([4598, 4599, 4600], expected, strict=True):
+        result = c.post("/api/category-rules/test", json={"amount_cents": amount})
+        assert bool(result.json()["match"]) is matches
+    assert (
+        c.post("/api/category-rules/test", json={"description": "abc"}).json()["match"]
+        is None
+    )
+
+
+def test_combined_rule_import_and_validation(setup):
+    c, _, card, _ = setup
+    category_id = c.get("/api/categories").json()[0]["id"]
+    for invalid in [
+        {},
+        {"pattern": "  "},
+        {"amount_operator": "eq"},
+        {"amount_cents": 0},
+        {"amount_operator": "gt", "amount_cents": -1},
+        {"amount_operator": "gt", "amount_cents": 1.5},
+    ]:
+        assert (
+            c.post(
+                "/api/category-rules", json={"category_id": category_id, **invalid}
+            ).status_code
+            == 422
+        )
+    data = {
+        "category_id": category_id,
+        "pattern": "fournisseur",
+        "amount_operator": "gte",
+        "amount_cents": 4599,
+    }
+    rule = c.post("/api/category-rules", json=data).json()
+    assert (
+        c.post(
+            "/api/category-rules/test",
+            json={"description": "autre", "amount_cents": 4599},
+        ).json()["match"]
+        is None
+    )
+    preview = c.post(
+        f"/api/accounts/{card['id']}/imports/preview",
+        files={"file": ("r.csv", card_csv())},
+    ).json()
+    matched = [row for row in preview["transactions"] if row["category_rule"]]
+    assert [row["amount_cents"] for row in matched] == [4599]
+    assert matched[0]["suggested_category_id"] == category_id
+    changed = c.put(
+        f"/api/category-rules/{rule['id']}",
+        json={"category_id": category_id, "pattern": "abc"},
+    )
+    assert changed.json()["amount_cents"] is None
+    assert changed.json()["amount_operator"] is None

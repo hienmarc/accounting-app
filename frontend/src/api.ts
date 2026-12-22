@@ -183,6 +183,8 @@ export type CategoryRule = {
   category_name: string;
   operator: "contains" | "startsWith" | "endsWith" | "like";
   pattern: string;
+  amount_operator: "eq" | "lt" | "gt" | "lte" | "gte" | null;
+  amount_cents: number | null;
   priority: number;
   enabled: boolean;
 };
@@ -201,7 +203,10 @@ export type ImportTransaction = Pick<
   possible_duplicate: boolean;
   repeated_in_file: boolean;
   suggested_category_id?: string;
-  category_rule?: Pick<CategoryRule, "id" | "operator" | "pattern"> | null;
+  category_rule?: Pick<
+    CategoryRule,
+    "id" | "operator" | "pattern" | "amount_operator" | "amount_cents"
+  > | null;
 };
 export type BulkImportGroup = {
   source_identifier: string;

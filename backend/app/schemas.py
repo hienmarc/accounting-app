@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -74,20 +74,29 @@ class CategoryInput(BaseModel):
         return value
 
 
+AmountCents = Annotated[int, Field(strict=True, ge=0, le=999_999_999_999)]
+
+
 class CategoryRuleInput(BaseModel):
     category_id: str = Field(min_length=1, max_length=36)
-    operator: Literal["contains", "startsWith", "endsWith", "like"]
-    pattern: str = Field(min_length=1, max_length=240)
+    operator: Literal["contains", "startsWith", "endsWith", "like"] = "contains"
+    pattern: str = Field(default="", max_length=240)
+    amount_operator: Literal["eq", "lt", "gt", "lte", "gte"] | None = None
+    amount_cents: AmountCents | None = None
     priority: int = Field(default=100, ge=0, le=10000)
     enabled: bool = True
 
-    @field_validator("pattern")
-    @classmethod
-    def nonempty_pattern(cls, value):
-        if not value.strip():
-            raise ValueError("Le motif est obligatoire.")
-        return value
+    @model_validator(mode="after")
+    def validate_conditions(self):
+        if (self.amount_operator is None) != (self.amount_cents is None):
+            raise ValueError("Indiquez un opérateur et un montant.")
+        if not self.pattern.strip():
+            self.pattern = ""
+            if self.amount_cents is None:
+                raise ValueError("Indiquez un motif ou un montant.")
+        return self
 
 
 class RuleTestInput(BaseModel):
-    description: str = Field(max_length=2000)
+    description: str = Field(default="", max_length=2000)
+    amount_cents: AmountCents | None = None

@@ -1,3 +1,4 @@
+import { ruleLabel } from "../rule-conditions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PendingImport, prepareImport } from "../components/import-preview";
 import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
@@ -571,7 +572,7 @@ function CompanyImportPage() {
                                   {t.category_rule && (
                                     <small
                                       className="block muted"
-                                      title={`${t.category_rule.operator} : ${t.category_rule.pattern}`}
+                                      title={ruleLabel(t.category_rule)}
                                     >
                                       Proposée par une règle · modifiable
                                     </small>
