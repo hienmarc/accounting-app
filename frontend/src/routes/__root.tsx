@@ -29,6 +29,7 @@ import {
 } from "../components/import-preview";
 import { ExcelExport } from "../components/excel-export";
 import { ExportViewProvider } from "../components/export-view";
+import { version } from "../../package.json";
 import appIcon from "../../electron/compta.png?url";
 import styleUrl from "../styles.css?url";
 import glassUrl from "../glass.css?url";
@@ -147,6 +148,7 @@ function Root() {
                   <span />
                   Stockage local
                 </div>
+                <small className="app-version">v{version}</small>
               </div>
             </aside>
             <div className="main-wrap">
