@@ -6,6 +6,11 @@ const net = require("node:net");
 const path = require("node:path");
 const { createDesktopServer, listenDesktop } = require("./desktop-server.cjs");
 
+const appIcon = path.join(
+  __dirname,
+  process.platform === "darwin" ? "compta-mac.png" : "compta.png",
+);
+
 let backendProcess;
 let desktopServer;
 let quitting = false;
@@ -116,6 +121,7 @@ async function startBackend() {
 
 async function createMainWindow() {
   const window = new BrowserWindow({
+    icon: appIcon,
     width: 1440,
     height: 960,
     minWidth: 960,
@@ -140,6 +146,7 @@ async function createMainWindow() {
 }
 
 async function startApplication() {
+  if (process.platform === "darwin") app.dock.setIcon(appIcon);
   try {
     const backendPort = await startBackend();
 

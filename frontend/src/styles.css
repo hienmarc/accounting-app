@@ -101,11 +101,6 @@ p {
   font-family: Manrope, sans-serif;
 }
 .brand-icon {
-  background: var(--green);
-  color: white;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
   width: 37px;
   height: 37px;
   margin-right: 9px;
@@ -177,7 +172,7 @@ p {
   width: calc(100% - 238px);
 }
 .topbar {
-  height: 69px;
+  height: var(--topbar-height);
   background: #fff;
   border-bottom: 1px solid var(--border);
   display: flex;
@@ -670,42 +665,58 @@ footer {
   display: grid;
   gap: 13px;
 }
-.help-intro,
-.help-step,
-.help-notes {
-  padding: 21px;
-}
-.help-intro {
+.help-step summary {
   display: flex;
-  align-items: flex-start;
-  gap: 13px;
-  margin-bottom: 20px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 20px;
+  cursor: pointer;
+  list-style: none;
+}
+.help-step summary::-webkit-details-marker {
+  display: none;
+}
+.help-step summary:focus-visible {
+  outline-offset: -3px;
+}
+.help-step summary:hover,
+.help-step[open] summary {
   background: #f5f9ff;
 }
-.help-intro > svg {
-  flex: 0 0 auto;
-  color: #3975b5;
+.help-step summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border: solid var(--green);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
-.help-intro p,
-.help-step p,
-.help-notes li {
-  color: #68778c;
-  font-size: 12px;
-  line-height: 1.7;
+.help-step[open] summary::after {
+  transform: rotate(225deg);
 }
-.help-step {
+.help-step h2 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 15px;
+}
+.help-content,
+.help-notes {
+  padding: 18px 20px;
   display: grid;
-  grid-template-columns: 35px 36px minmax(0, 1fr);
-  align-items: start;
-  gap: 13px;
+  gap: 10px;
+  color: #475970;
+  line-height: 1.6;
+  font-size: 13px;
 }
-.help-step-number {
-  padding-top: 3px;
-  color: #7d8ba0;
-  font-size: 12px;
-  font-weight: 700;
+.help-content p,
+.help-notes p {
+  max-width: 85ch;
 }
 .help-step-icon {
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   width: 36px;
@@ -714,29 +725,15 @@ footer {
   background: #edf4fc;
   color: #3975b5;
 }
-.help-step h2,
-.help-notes h2 {
-  margin-bottom: 7px;
-}
-.help-step a,
-.help-notes a {
-  display: inline-block;
-  margin-top: 8px;
-  color: #245fa6;
-  font-size: 11px;
+.help-content a {
+  justify-self: start;
+  color: var(--green);
   font-weight: 650;
-}
-.help-step a:hover,
-.help-notes a:hover {
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .help-notes {
   margin-top: 20px;
-}
-.help-notes ul {
-  display: grid;
-  gap: 8px;
-  padding-left: 19px;
 }
 .block {
   display: block;
@@ -1401,6 +1398,7 @@ textarea {
   }
   .brand-icon {
     margin: 0;
+    height: 42px;
     width: 42px;
   }
   .brand-dot,
@@ -2130,7 +2128,7 @@ tbody tr:hover {
   .topbar {
     padding: 8px 6px;
     height: auto;
-    min-height: 69px;
+    min-height: var(--topbar-height);
   }
   .topbar > .actions {
     gap: 5px;

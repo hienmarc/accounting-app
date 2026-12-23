@@ -1,120 +1,187 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
-  ArrowDownToLine,
   ArrowUpFromLine,
   Building2,
-  CheckCircle2,
   ClipboardList,
-  Landmark,
+  FileSpreadsheet,
   Paperclip,
+  Upload,
 } from "lucide-react";
 
 export const Route = createFileRoute("/help")({ component: HelpPage });
 
 const steps = [
   {
-    number: "01",
     Icon: Building2,
-    title: "Créer une entreprise",
-    description:
-      "Dans « Mes entreprises », choisissez Nouvelle entreprise. Par exemple : Atelier Boréal inc., devise CAD. Une entreprise sépare ses comptes, ses transactions et ses justificatifs des autres entreprises.",
-    action: <Link to="/">Aller à Mes entreprises</Link>,
+    title: "Créer une entreprise et ses comptes",
+    content: (
+      <>
+        <p>
+          Dans « Mes entreprises », cliquez sur{" "}
+          <strong>Nouvelle entreprise</strong>. Saisissez son nom, vérifiez la
+          devise et enregistrez.
+        </p>
+        <p>
+          Ouvrez l’entreprise, puis l’onglet <strong>Comptes</strong>. Cliquez
+          sur « Ajouter un compte » pour chaque compte bancaire ou carte de
+          crédit.
+        </p>
+        <p>
+          Conservez les zéros au début des identifiants bancaires (par exemple
+          01234567-EOP). Pour une carte, indiquez les quatre derniers chiffres.
+        </p>
+        <Link to="/">Aller à Mes entreprises</Link>
+      </>
+    ),
   },
   {
-    number: "02",
-    Icon: Landmark,
-    title: "Ajouter les comptes",
-    description:
-      "Ouvrez l’entreprise et choisissez « Ajouter un compte » dans l’onglet Comptes. Créez par exemple « Opérations » en compte bancaire avec l’identifiant 01234567-EOP, puis « Visa affaires » en carte de crédit avec les quatre derniers chiffres 8000. Gardez les zéros initiaux des identifiants bancaires.",
+    Icon: Upload,
+    title: "Importer un relevé CSV",
+    content: (
+      <>
+        <p>
+          Cliquez sur <strong>Importer CSV</strong> en haut de la page.
+          Choisissez l’entreprise, le type d’import et le compte. Sélectionnez
+          le fichier CSV, puis cliquez sur « OK » pour afficher l’aperçu.
+        </p>
+        <p>
+          Si le relevé bancaire contient plusieurs sous-comptes, vérifiez la
+          destination de chacun. Pour une carte de crédit, toutes les lignes
+          vont dans le compte choisi.
+        </p>
+        <p>
+          Vérifiez les montants, les catégories et les doublons signalés. Cochez
+          la confirmation, puis importez les transactions sélectionnées.
+        </p>
+      </>
+    ),
   },
   {
-    number: "03",
-    Icon: ArrowDownToLine,
-    title: "Importer les relevés",
-    description:
-      "Choisissez Importer un relevé, le type correspondant et le fichier CSV. Un relevé bancaire peut contenir plusieurs sous-comptes : vérifiez leur association aux comptes de l’entreprise. Pour une carte, sélectionnez un compte de crédit. Affichez l’aperçu avant de continuer.",
-  },
-  {
-    number: "04",
     Icon: ClipboardList,
-    title: "Vérifier et classer",
-    description:
-      "Contrôlez les dates, descriptions, montants, comptes de destination et catégories proposées. Les règles de catégories facilitent les prochains imports, mais restent modifiables. Examinez les doublons signalés et confirmez seulement les transactions à conserver.",
-    action: <Link to="/categories">Configurer les catégories et règles</Link>,
+    title: "Automatiser le classement",
+    content: (
+      <>
+        <p>
+          Dans <strong>Catégories et règles</strong>, cliquez sur « Nouvelle
+          règle ». Choisissez une catégorie et précisez un motif, un montant ou
+          les deux.
+        </p>
+        <p>
+          Par exemple, pour classer un abonnement de 45 $, combinez le nom du
+          fournisseur et le montant exact. Les deux conditions devront être
+          remplies.
+        </p>
+        <p>
+          Les règles s’appliquent aux prochains imports de toutes les
+          entreprises. La première règle correspondante l’emporte, en commençant
+          par le plus petit numéro de priorité.
+        </p>
+        <Link to="/categories">Configurer et tester les règles</Link>
+      </>
+    ),
   },
   {
-    number: "05",
     Icon: Paperclip,
-    title: "Compléter les transactions",
-    description:
-      "Dans l’onglet Transactions de l’entreprise, ouvrez une transaction pour corriger sa nature, sa catégorie ou ses notes. Joignez les reçus et factures aux dépenses pour conserver les pièces avec la bonne transaction. Les transferts et paiements de carte sont exclus des totaux de revenus et dépenses.",
+    title: "Vérifier les chiffres et joindre les reçus",
+    content: (
+      <>
+        <p>
+          Dans <strong>Dashboard</strong>, choisissez un mois, une plage de
+          dates ou tous les mois. Les totaux excluent les transferts et
+          paiements de carte. La différence entre revenus et dépenses ne
+          correspond pas au solde bancaire.
+        </p>
+        <p>
+          Dans <strong>Transactions</strong>, la période reste sélectionnée.
+          Cliquez sur la description d’une opération pour modifier sa nature, sa
+          catégorie ou ses notes.
+        </p>
+        <p>
+          Dans « Afficher », choisissez{" "}
+          <strong>Dépenses sans justificatif</strong>, puis cliquez sur «
+          Joindre un justificatif » sur la ligne concernée.
+        </p>
+      </>
+    ),
   },
   {
-    number: "06",
+    Icon: FileSpreadsheet,
+    title: "Personnaliser un modèle Excel",
+    content: (
+      <>
+        <p>
+          <strong>Votre modèle est prêt ?</strong> Passez directement à l’étape
+          3. Choisissez votre fichier .xlsx (20 Mo maximum), puis cliquez sur «
+          Valider et ajouter ».
+        </p>
+        <Link to="/excel-templates" hash="template-file">
+          Aller à l’étape 3 pour ajouter mon modèle
+        </Link>
+        <p>
+          Pour créer un modèle, téléchargez le classeur de départ. Ajoutez vos
+          onglets, formules et graphiques sans modifier les onglets{" "}
+          <code>D_*</code> ni leurs tableaux. Vous pouvez aussi copier les
+          consignes pour une IA.
+        </p>
+        <Link to="/excel-templates">Ouvrir Modèles Excel</Link>
+      </>
+    ),
+  },
+  {
     Icon: ArrowUpFromLine,
     title: "Exporter les données",
-    description:
-      "Cliquez sur Exporter Excel dans la barre du haut. Choisissez l’entreprise, les comptes et la période, puis le format de téléchargement. Excel seul fournit le classeur .xlsx. L’archive ZIP inclut aussi les justificatifs. Après extraction, gardez le dossier justificatifs à côté du classeur.",
+    content: (
+      <>
+        <p>
+          Cliquez sur <strong>Exporter Excel</strong> en haut de la page.
+          Vérifiez l’entreprise, les comptes et la période. Dans « Modèle Excel
+          », gardez « Compta — Standard » ou choisissez un modèle personnalisé.
+        </p>
+        <p>
+          Choisissez <strong>Excel seul</strong> pour télécharger le classeur
+          .xlsx ou <strong>Archive ZIP</strong> pour inclure les justificatifs.
+        </p>
+        <p>
+          Après extraction du ZIP, gardez le dossier <code>justificatifs/</code>{" "}
+          à côté du classeur pour que les liens vers les pièces fonctionnent.
+        </p>
+      </>
+    ),
   },
 ];
 
 function HelpPage() {
   return (
     <>
-      <div className="breadcrumb">Espace de travail / Aide</div>
+      <div className="breadcrumb">Espace de travail / Aide et guide</div>
       <div className="page-heading">
         <div>
-          <div className="eyebrow">GUIDE DE DÉMARRAGE</div>
           <h1>Comment utiliser Compta</h1>
-          <p>
-            Un parcours complet, de la création d’une entreprise à l’export de
-            vos données.
-          </p>
+          <p>Choisissez une tâche pour afficher les étapes à suivre.</p>
         </div>
       </div>
-
-      <section className="panel help-intro">
-        <CheckCircle2 size={21} />
-        <p>
-          Exemple : créez <strong>Atelier Boréal inc.</strong>, ajoutez ses
-          comptes bancaires et carte, importez leurs relevés CSV, vérifiez les
-          transactions, puis exportez le tout dans un classeur Excel.
-        </p>
-      </section>
-
       <div className="help-steps">
-        {steps.map(({ number, Icon, title, description, action }) => (
-          <article className="panel help-step" key={number}>
-            <div className="help-step-number">{number}</div>
-            <div className="help-step-icon">
-              <Icon size={20} />
-            </div>
-            <div>
-              <h2>{title}</h2>
-              <p>{description}</p>
-              {action}
-            </div>
-          </article>
+        {steps.map(({ Icon, title, content }) => (
+          <details className="panel help-step" key={title}>
+            <summary>
+              <h2>
+                <span className="help-step-icon">
+                  <Icon aria-hidden="true" size={20} />
+                </span>
+                {title}
+              </h2>
+            </summary>
+            <div className="help-content">{content}</div>
+          </details>
         ))}
       </div>
-
       <section className="panel help-notes">
-        <h2>À retenir</h2>
-        <ul>
-          <li>
-            Les tableaux de bord totalisent les transactions importées; ils ne
-            représentent pas le solde réel d’un compte bancaire.
-          </li>
-          <li>
-            Les données et fichiers sont conservés localement. Un export Excel
-            n’est pas une sauvegarde complète : pour une sauvegarde, copiez
-            ensemble la base et les fichiers de données.
-          </li>
-          <li>
-            Les modèles Excel personnalisés peuvent être gérés dans{" "}
-            <Link to="/excel-templates">Modèles Excel</Link>.
-          </li>
-        </ul>
+        <h2>Conserver une sauvegarde complète</h2>
+        <p>
+          Compta conserve vos données et vos fichiers sur cet ordinateur. Pour
+          les sauvegarder, copiez ensemble la base de données et les fichiers
+          associés. Un export Excel ne contient qu’une sélection de vos données.
+        </p>
       </section>
     </>
   );

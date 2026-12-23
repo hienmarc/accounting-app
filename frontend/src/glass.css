@@ -1,0 +1,421 @@
+/* Shared surfaces and controls */
+:root {
+  --topbar-height: 69px;
+  scroll-padding-top: calc(var(--topbar-height) + 12px);
+  --green: #1359b6;
+  --muted: #506681;
+  --border: #345a9029;
+  --ink: #142d50;
+  --frost:
+    radial-gradient(ellipse at 100% 125%, #90caff35, transparent 60%),
+    linear-gradient(145deg, #ffffffdf, #ffffff91 55%, #f7fcffac);
+  --rim: inset 0 1px 1px #fff, inset 0 -1px 2px #426cb119, 0 0 0 1px #3466a30c;
+  --elevation: 0 8px 24px -8px #224b8728, 0 2px 5px #16458009;
+  --blue-glass:
+    radial-gradient(ellipse at 80% 130%, #39ceff99, transparent 55%),
+    linear-gradient(175deg, #468ff6, #176adc 45%, #1050b6 90%);
+  color: var(--ink);
+  background: #e8f1fc;
+  accent-color: var(--green);
+}
+
+.sidebar,
+.panel,
+.company-card,
+.account-card,
+.stat-card,
+.empty,
+.modal {
+  background: var(--frost);
+  border: 1px solid #ffffffdb;
+  border-radius: 20px;
+  box-shadow: var(--rim), var(--elevation);
+}
+.sidebar {
+  inset: 12px auto 12px 12px;
+  padding: 22px 14px 18px;
+  border-radius: 26px;
+  background: linear-gradient(155deg, #ffffffcd, #f5faff75 65%, #ffffffa6);
+}
+.brand {
+  margin: 0 8px 40px;
+}
+.brand-icon {
+  filter: drop-shadow(0 3px 5px #225ba332);
+}
+.nav-item,
+.account-subitem,
+.icon-button,
+.topbar,
+.topbar .modal,
+.form label,
+.check,
+.export-accounts legend,
+.stat-top,
+.chart-legend,
+.loading,
+.filter-row,
+.back-link,
+.helper,
+.empty p,
+.period-label,
+.dashboard-period label,
+.raw,
+.document > svg,
+.expense-context,
+.charts-note,
+.section-heading p {
+  color: #405a79;
+}
+.nav-item {
+  border-radius: 14px;
+  font-size: 13px;
+}
+.nav-item:hover,
+.account-subitem:hover,
+.icon-button:hover {
+  background: #ffffff8a;
+  color: var(--green);
+}
+.nav-item.active,
+.account-subitem.active,
+.tabs button.selected {
+  background: linear-gradient(165deg, #fff, #e4f2ffda 80%, #cce4ff);
+  box-shadow:
+    var(--rim),
+    0 3px 10px #2659951c;
+  color: #104f9f;
+}
+.account-subnav {
+  border-color: var(--border);
+}
+.account-subitem {
+  font-size: 11px;
+  border-radius: 9px;
+}
+.workspace-label,
+.nav-section,
+.eyebrow,
+.breadcrumb,
+.subnav-empty,
+.stat-card small,
+footer {
+  color: #506885;
+}
+.workspace-label,
+.nav-section,
+.eyebrow,
+.stat-card small {
+  font-size: 10px;
+}
+.local-status span {
+  background: #007e6b;
+  box-shadow: 0 0 0 4px #00a18a19;
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: transparent;
+  border-bottom: 1px solid #ffffffa0;
+  box-shadow: 0 1px 0 #4669a50a;
+  border-radius: 0 0 0 20px;
+  margin-left: 24px;
+  padding-left: 18px;
+}
+/* Blur only the backing layer so fixed dialogs still cover the viewport. */
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: #f2f7ffe6;
+  backdrop-filter: blur(16px);
+  pointer-events: none;
+}
+.page-heading p,
+.stat-top,
+.company-card p {
+  font-size: 13px;
+}
+h1 {
+  color: #112a4d;
+}
+.company-card-bottom {
+  border-color: var(--border);
+}
+.company-card-bottom a {
+  font-size: 12px;
+}
+.new-company-card,
+.upload-zone {
+  background: linear-gradient(140deg, #ffffff6e, #dcefff82);
+  border: 1px dashed #588ccc;
+  color: #225896;
+  border-radius: 18px;
+}
+.new-company-card:hover,
+.upload-zone:hover {
+  background: #ffffff9e;
+}
+.upload-zone span,
+.upload-zone strong {
+  color: #365984;
+}
+.company-symbol,
+.account-symbol:not(.credit_card),
+.empty-icon,
+.help-step-icon,
+.template-workflow h2 span {
+  color: var(--green);
+  background: linear-gradient(145deg, #f8fdff, #c6e2ff);
+  box-shadow:
+    var(--rim),
+    0 3px 8px #3368a315;
+}
+.company-symbol,
+.account-symbol,
+.help-step-icon {
+  border-radius: 14px;
+}
+.account-card:hover {
+  box-shadow:
+    var(--rim),
+    0 10px 22px #24568c26;
+}
+.panel:has(table) {
+  background: linear-gradient(145deg, #ffffffef, #f8fbffdd);
+}
+.panel .panel,
+.panel .empty {
+  box-shadow: none;
+  background: #ffffff50;
+}
+thead {
+  background: #e6f0fba8;
+}
+td,
+th {
+  border-color: #355e911a;
+  color: #415773;
+}
+tbody tr:hover {
+  background: #e3f1ffd4;
+}
+.number,
+.stat-card strong {
+  font-variant-numeric: tabular-nums;
+}
+.count,
+.badge.neutral {
+  border-color: #4381b728;
+  background: #dbeeffa3;
+  color: #305985;
+  border-radius: 30px;
+}
+.note,
+.info-panel,
+.import-help {
+  background: #ffffff8c;
+  color: #405b7e;
+  border: 1px solid #ffffffd6;
+  border-radius: 16px;
+}
+.info-panel p,
+.import-help p {
+  color: var(--muted);
+}
+.help-step summary:hover,
+.help-step[open] summary {
+  background: #dcefff70;
+}
+.help-step summary {
+  border-radius: inherit;
+}
+.help-step[open] summary {
+  border-radius: 20px 20px 0 0;
+}
+
+.button {
+  border-radius: 9px;
+  border-color: #ffffff6b;
+  background: var(--blue-glass);
+  box-shadow:
+    inset 0 1px 2px #ffffff82,
+    inset 0 -1px 2px #07347952,
+    0 3px 8px #0848ac24;
+  transition:
+    box-shadow 0.15s,
+    background-color 0.15s;
+}
+.button:hover:not(:disabled) {
+  background: linear-gradient(#ffffff0d, #ffffff0d), var(--blue-glass);
+  box-shadow:
+    inset 0 1px 2px #ffffff91,
+    0 4px 14px #0848ac49;
+}
+.button.secondary,
+.button.secondary:hover:not(:disabled) {
+  background: linear-gradient(#fffffff2, #f1f7ffac);
+  color: #244870;
+  border-color: #547ab736;
+  box-shadow:
+    var(--rim),
+    0 2px 5px #1d4d8310;
+}
+.button.secondary:hover:not(:disabled) {
+  background: white;
+  border-color: #81a9da;
+}
+.button.danger,
+.button.danger:hover:not(:disabled) {
+  background: #fff5f5;
+  color: #a73434;
+  border-color: #e6b5b5;
+  box-shadow: var(--rim);
+}
+.button.danger:hover:not(:disabled),
+.danger-icon:hover {
+  background: #ffe5e5;
+  color: #952121;
+}
+.tabs {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 4px;
+  gap: 3px;
+  background: #527ab41a;
+  box-shadow:
+    inset 0 1px 3px #204c8226,
+    0 1px 1px #ffffffc7;
+  border: 0;
+  border-radius: 13px;
+}
+.tabs button,
+.company-tabs button:not(.selected) {
+  border: 0;
+  border-radius: 9px;
+  padding: 10px 18px;
+  justify-content: center;
+  color: #355376;
+}
+.tabs button:not(.selected):hover {
+  background: #ffffff69;
+}
+input:not([type="checkbox"]):not([type="file"]),
+select,
+textarea,
+.search,
+.export-accounts {
+  color: var(--ink);
+  border-color: #53769e50;
+  background: #ffffffba;
+  border-radius: 11px;
+  box-shadow:
+    inset 0 1px 3px #1c497410,
+    0 1px 1px #ffffffdb;
+}
+.search input:not([type="checkbox"]):not([type="file"]) {
+  box-shadow: none;
+  background: transparent;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #637993;
+}
+:focus-visible {
+  outline: 2px solid #156ad5;
+  outline-offset: 2px;
+}
+.modal-backdrop {
+  background: #122f554d;
+  backdrop-filter: blur(10px) saturate(120%);
+}
+.modal {
+  background: linear-gradient(145deg, #fffffffa, #eaf4ffec);
+  border-radius: 26px;
+  box-shadow:
+    var(--rim),
+    0 28px 90px #0a244d47;
+}
+.toast,
+.help-tip-content {
+  background: #142f50f5;
+  border: 1px solid #ffffff4a;
+  border-radius: 14px;
+}
+
+@media (max-width: 1200px) {
+  .topbar {
+    padding-left: 6px;
+    margin-left: 20px;
+  }
+}
+@media (max-width: 850px) {
+  .sidebar {
+    inset: 6px auto 6px 6px;
+    width: 66px;
+    padding: 18px 7px;
+    border-radius: 21px;
+  }
+  .brand {
+    margin: 0 auto 30px;
+  }
+  .sidebar > .nav-item {
+    font-size: 0;
+  }
+  .topbar {
+    margin: 0;
+    border-radius: 0;
+    padding-left: 15px;
+  }
+}
+@media (max-width: 580px) {
+  .tabs {
+    display: flex;
+  }
+  .tabs button,
+  .company-tabs button:not(.selected) {
+    padding: 9px 5px;
+    flex: 1;
+    font-size: 11px;
+  }
+  .topbar {
+    padding-left: 6px;
+  }
+  .modal-backdrop {
+    padding: 12px;
+  }
+  .modal {
+    padding: 20px;
+  }
+}
+@media (max-width: 360px) {
+  .company-tabs button,
+  .company-tabs button:not(.selected) {
+    padding-inline: 2px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .topbar::before {
+    background: #f2f7ff;
+    backdrop-filter: none;
+  }
+  .modal-backdrop {
+    backdrop-filter: none;
+  }
+  .sidebar,
+  .panel,
+  .panel:has(table),
+  .company-card,
+  .account-card,
+  .stat-card,
+  .modal,
+  .empty {
+    background: white;
+  }
+  .modal-backdrop {
+    background: #203752a6;
+  }
+}

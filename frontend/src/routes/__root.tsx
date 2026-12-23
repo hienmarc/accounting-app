@@ -12,7 +12,6 @@ import {
   CircleHelp,
   FileSpreadsheet,
   LayoutDashboard,
-  Layers3,
   Plus,
   Tags,
 } from "lucide-react";
@@ -30,7 +29,9 @@ import {
 } from "../components/import-preview";
 import { ExcelExport } from "../components/excel-export";
 import { ExportViewProvider } from "../components/export-view";
+import appIcon from "../../electron/compta.png?url";
 import styleUrl from "../styles.css?url";
+import glassUrl from "../glass.css?url";
 export const Route = createRootRoute({
   head: () => ({
     meta: [
@@ -38,7 +39,11 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Compta · Tenue de livres" },
     ],
-    links: [{ rel: "stylesheet", href: styleUrl }],
+    links: [
+      { rel: "stylesheet", href: styleUrl },
+      { rel: "stylesheet", href: glassUrl },
+      { rel: "icon", type: "image/png", href: appIcon },
+    ],
   }),
   component: Root,
   notFoundComponent: () => (
@@ -84,9 +89,7 @@ function Root() {
           <div className="app" inert={!hydrated} aria-busy={!hydrated}>
             <aside className="sidebar">
               <Link className="brand" to="/">
-                <span className="brand-icon">
-                  <Layers3 size={23} />
-                </span>
+                <img className="brand-icon" src={appIcon} alt="" />
                 Compta<span className="brand-dot">.</span>
               </Link>
               <div className="workspace-label">ESPACE DE TRAVAIL</div>

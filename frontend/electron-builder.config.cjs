@@ -10,6 +10,7 @@ const hasAppleNotarization =
 module.exports = {
   appId: "ca.compta.app",
   productName: "Compta",
+  icon: "electron/compta.png",
   asar: true,
   directories: {
     output: "out",
@@ -28,6 +29,7 @@ module.exports = {
     allowToChangeInstallationDirectory: true,
   },
   mac: {
+    icon: "electron/compta-mac.png",
     target: "zip",
     ...(hasAppleSigning
       ? { identity: process.env.APPLE_SIGNING_IDENTITY }

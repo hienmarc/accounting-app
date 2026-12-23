@@ -48,16 +48,15 @@ Les commandes de packaging Electron Builder requièrent Node.js 22.x; le script
 
 Les releases publiques sont publiées par `.github/workflows/desktop-release.yml`
 sur les tags SemVer `v*.*.*` correspondant à la version de `frontend/package.json`
-(par exemple `v0.2.0`). Le workflow construit et publie uniquement l’installeur
-Windows NSIS dans GitHub Releases; l’application Windows vérifie ensuite les
+(par exemple `v0.2.0`). Le workflow construit et publie l’installeur Windows NSIS
+et l’archive macOS dans GitHub Releases; l’application Windows vérifie ensuite les
 mises à jour automatiquement avec `electron-updater`. Aucun certificat Apple
 n’est requis par la pipeline. Sans certificat de signature Windows, SmartScreen
 peut afficher un avertissement au téléchargement; l’auto-update fonctionne quand même.
 
-Les builds macOS se font localement sur un Mac avec `npm run desktop:make`; ils
-ne sont pas publiés par le workflow et l’auto-update y est désactivé. Sans
-certificat Apple Developer ID et notarisation, macOS peut afficher un
-avertissement Gatekeeper.
+Le build macOS est produit sur un runner macOS pour l’architecture native de ce
+runner. Sans certificat Apple Developer ID et notarisation, macOS peut afficher
+un avertissement Gatekeeper.
 
 ## Parcours
 
