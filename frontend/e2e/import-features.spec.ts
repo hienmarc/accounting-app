@@ -220,6 +220,14 @@ test("catégories, règles, import multi-comptes et sous-navigation", async ({
   await expect(
     page.getByLabel("Importer 999999-XYZ", { exact: true }),
   ).toBeDisabled();
+  const firstGroup = page.locator(".import-group details").first();
+  await expect(page.locator(".import-group details:not([open])")).toHaveCount(
+    0,
+  );
+  await firstGroup.locator("summary").click();
+  await expect(firstGroup).not.toHaveAttribute("open", "");
+  await firstGroup.locator("summary").click();
+  await expect(firstGroup).toHaveAttribute("open", "");
   await expect(
     page.getByLabel("Catégorie ligne 7", { exact: true }),
   ).toHaveValue("cat-tel");

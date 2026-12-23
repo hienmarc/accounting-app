@@ -42,7 +42,8 @@ const steps = [
         <p>
           Cliquez sur <strong>Importer CSV</strong> en haut de la page.
           Choisissez l’entreprise, le type d’import et le compte. Sélectionnez
-          le fichier CSV, puis cliquez sur « OK » pour afficher l’aperçu.
+          le fichier CSV, puis cliquez sur « OK » pour afficher l’aperçu. Depuis
+          un compte, son type et sa destination sont déjà sélectionnés.
         </p>
         <p>
           Si le relevé bancaire contient plusieurs sous-comptes, vérifiez la
@@ -50,8 +51,10 @@ const steps = [
           vont dans le compte choisi.
         </p>
         <p>
-          Vérifiez les montants, les catégories et les doublons signalés. Cochez
-          la confirmation, puis importez les transactions sélectionnées.
+          Les lignes avec doublon possible, répétition dans le fichier ou
+          catégorie manquante sont affichées en premier. Les autres restent
+          accessibles avec « Afficher les autres transactions ». Vérifiez aussi
+          les destinations, puis cochez la confirmation pour importer.
         </p>
       </>
     ),

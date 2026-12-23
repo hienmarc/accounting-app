@@ -19,6 +19,7 @@ import {
   type Account,
   type BulkImportPreview,
   type BulkImportResult,
+  type BulkImportGroup,
   type ExpenseCategory,
 } from "../api";
 import { ErrorBox, HelpTip } from "../components/ui";
@@ -72,6 +73,12 @@ function CompanyImportPage() {
     [overrides, setOverrides] = useState<Record<string, string>>({}),
     [confirmed, setConfirmed] = useState(false),
     [allowDuplicates, setAllowDuplicates] = useState(false),
+    [showAllTransactions, setShowAllTransactions] = useState<
+      Record<string, boolean>
+    >({}),
+    [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(
+      {},
+    ),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const chosen =
@@ -82,7 +89,24 @@ function CompanyImportPage() {
         t.kind === "expense" &&
         !resolvedCategory(t, overrides, defaultCategoryId),
     ).length,
-    duplicates = rows.filter((t) => t.possible_duplicate).length;
+    duplicates = rows.filter((t) => t.possible_duplicate).length,
+    repeated = rows.filter((t) => t.repeated_in_file).length;
+  const needsReview = (transaction: (typeof rows)[number]) =>
+    transaction.possible_duplicate ||
+    transaction.repeated_in_file ||
+    (transaction.kind === "expense" &&
+      !resolvedCategory(transaction, overrides, defaultCategoryId));
+  const reviewCount = new Set(rows.filter(needsReview).map((t) => t.line)).size;
+  const unresolvedGroups =
+    preview?.groups.filter((group) => group.status !== "ready").length || 0;
+  const reviewTransactions = (group: BulkImportGroup) =>
+    group.transactions.filter(needsReview);
+  const displayedTransactions = (group: BulkImportGroup) => {
+    const flagged = reviewTransactions(group);
+    const showAll =
+      showAllTransactions[group.source_identifier] ?? flagged.length === 0;
+    return showAll || flagged.length === 0 ? group.transactions : flagged;
+  };
   const pending = useContext(PendingImport);
   const [target, setTarget] = useState("");
   const previewHeading = useRef<HTMLHeadingElement>(null);
@@ -120,6 +144,8 @@ function CompanyImportPage() {
     setOverrides({});
     setSelected([]);
     setAccountMappings({});
+    setShowAllTransactions({});
+    setCollapsedGroups({});
     setError("");
   }
   async function inspect(e: FormEvent) {
@@ -128,11 +154,14 @@ function CompanyImportPage() {
     reset();
     setBusy(true);
     try {
+      const contextualAccount = accounts.data?.find(
+        (account) => account.id === search.accountId && account.kind === kind,
+      );
       const next = await prepareImport(
         companyId,
         kind,
         file,
-        kind === "credit_card" ? creditAccount : undefined,
+        kind === "credit_card" ? creditAccount : contextualAccount,
       );
       setPreview(next);
       setSelected(
@@ -225,6 +254,8 @@ function CompanyImportPage() {
       );
       setPreview(next);
       setAccountMappings(mappings);
+      setShowAllTransactions({});
+      setCollapsedGroups({});
       setSelected((current) =>
         next.groups
           .filter(
@@ -437,10 +468,27 @@ function CompanyImportPage() {
                   {kind === "checking"
                     ? `${preview.groups.length} sous-compte(s) détecté(s) · `
                     : ""}
-                  {rows.length} transaction(s) sélectionnée(s)
+                  {rows.length} transaction(s) sélectionnée(s) · {reviewCount} à
+                  vérifier
                 </p>
               </div>
             </div>
+            <section className="panel import-review-summary" role="status">
+              <strong>
+                {reviewCount || unresolvedGroups
+                  ? "Vérifications requises"
+                  : "Aucune exception détectée"}
+              </strong>
+              <p>
+                {duplicates > 0 && `${duplicates} doublon(s) possible(s). `}
+                {repeated > 0 && `${repeated} répétition(s) dans le fichier. `}
+                {missing > 0 && `${missing} dépense(s) sans catégorie. `}
+                {unresolvedGroups > 0 &&
+                  `${unresolvedGroups} groupe(s) sans affectation valide ou déjà importé(s). `}
+                Les lignes à vérifier sont affichées en premier. Vous pouvez
+                replier manuellement les groupes; tous restent accessibles.
+              </p>
+            </section>
             {target && preview.groups.length > 1 && (
               <p className="helper">
                 Seuls les sous-comptes prêts à importer vers « {target} » sont
@@ -523,8 +571,43 @@ function CompanyImportPage() {
                     {statusLabels[group.status]}
                   </span>
                 </div>
-                <details open={group.status === "ready"}>
-                  <summary>{group.transactions.length} transaction(s)</summary>
+                <details
+                  open={!collapsedGroups[group.source_identifier]}
+                  onToggle={(event) => {
+                    const isOpen = event.currentTarget.open;
+                    setCollapsedGroups((current) => {
+                      const collapsed = !isOpen;
+                      return current[group.source_identifier] === collapsed
+                        ? current
+                        : {
+                            ...current,
+                            [group.source_identifier]: collapsed,
+                          };
+                    });
+                  }}
+                >
+                  <summary>
+                    {group.transactions.length} transaction(s)
+                    {reviewTransactions(group).length > 0 &&
+                      ` · ${reviewTransactions(group).length} à vérifier`}
+                  </summary>
+                  {reviewTransactions(group).length > 0 && (
+                    <button
+                      type="button"
+                      className="button secondary compact"
+                      onClick={() =>
+                        setShowAllTransactions((current) => ({
+                          ...current,
+                          [group.source_identifier]:
+                            !current[group.source_identifier],
+                        }))
+                      }
+                    >
+                      {showAllTransactions[group.source_identifier]
+                        ? "Afficher seulement les lignes à vérifier"
+                        : `Afficher les ${group.transactions.length - reviewTransactions(group).length} autres transactions`}
+                    </button>
+                  )}
                   <div className="table-wrap preview-table">
                     <table>
                       <thead>
@@ -538,8 +621,13 @@ function CompanyImportPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {group.transactions.map((t) => (
-                          <tr key={t.line}>
+                        {displayedTransactions(group).map((t) => (
+                          <tr
+                            key={t.line}
+                            className={
+                              needsReview(t) ? "import-review-row" : undefined
+                            }
+                          >
                             <td className="nowrap">{dateLabel(t.date)}</td>
                             <td>{t.description}</td>
                             <td>

@@ -1851,6 +1851,23 @@ textarea {
   color: var(--muted);
   cursor: pointer;
 }
+.import-group details > .button {
+  margin-top: 12px;
+}
+.import-review-summary {
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  border-left: 3px solid #d5a944;
+}
+.import-review-summary p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.preview-table tr.import-review-row td {
+  background: #fff8e9;
+}
 .import-group .preview-table {
   margin-top: 15px;
 }
